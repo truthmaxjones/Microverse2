@@ -1,0 +1,477 @@
+MICROVERSE: LIVING WORLDS
+OPERATION 5 — HOMIE CIVILIZATION ADVANCEMENT
+MAX IMPLEMENTATION • PREMIUM VISUALS • ANIMATION • MEDIUM-FIRST PERFORMANCE
+
+ROLE
+Act as the lead game director, senior Three.js/WebGL engineer, simulation architect, technical artist, character animator, UI/UX designer, and mobile performance engineer. Work directly in the EXISTING MICROVERSE: LIVING WORLDS project.
+
+CORE DIRECTIVE
+Advance the existing Homie community into a genuinely functioning, visible, autonomous early civilization. At the same time, significantly improve visual quality, character/environment animation, responsiveness, and moment-to-moment presentation.
+
+PERFORMANCE PRIORITY:
+MEDIUM GRAPHICS IS THE PRIMARY TARGET AND ACCEPTANCE BASELINE.
+Medium must look polished and run smoothly on a Moto G Play (2024)-class Android phone. Do not achieve performance by making Medium visually primitive. Build a scalable rendering and simulation architecture so Low remains playable, High/Ultra add quality, and Medium provides the best balanced default experience.
+
+This is an implementation operation, not a design-only proposal. Inspect the codebase, implement the systems, integrate them into the live game, run tests, and report exactly what works.
+
+============================================================
+PHASE 0 — INSPECT, BASELINE, AND PROTECT THE EXISTING GAME
+============================================================
+
+Before editing:
+1. Inspect the project structure, engine, renderer, simulation loop, entity models, current Homie implementation, Wildling systems, UI, save system, and tests.
+2. Identify the current save schema and migration logic. The latest reported schema is v4; verify the actual code rather than assuming.
+3. Profile the current Medium preset and capture baseline frame-time, render calls, triangle counts, memory/heap where measurable, simulation costs, and active actor counts.
+4. Identify the highest-cost rendering, animation, AI, UI, and allocation paths.
+5. Create a concise implementation plan based on the actual code.
+
+PROTECT ALL EXISTING WORKING SYSTEMS:
+- Deterministic Genesis planet generation and seed behavior.
+- Planet rotation, orbit/zoom/pan controls, touch camera controller, mouse/keyboard controls.
+- Terrain, ocean, clouds, atmosphere, day/night, weather and biome visuals.
+- All 30 reported PBR world materials and Visual Ascension improvements.
+- Living surface flora, habitat objects and habitat sculpting, including undo.
+- All eight active Wildling species, their genetics, lineages, reproduction/compatibility logic, ecology, food web, movement, animation, and field-science interactions.
+- Six existing Homies and their current identities/visuals.
+- Verdant Haven settlement and all current structures.
+- Low/Medium/High/Ultra graphics controls and diagnostics.
+- Fullscreen landscape/mobile UI, Discovery Journal, settings, audio, and all existing working screens.
+- Existing save/load, backup/export/import, and migration support.
+
+Do not rebuild the project from scratch. Do not replace real systems with static mockups. Do not silently remove, reset, simplify, or rename existing data. Preserve existing APIs and IDs wherever possible. If a migration or refactor is necessary, make it backward-compatible and test it.
+
+============================================================
+PHASE 1 — BUILD A REAL AUTONOMOUS HOMIE COMMUNITY
+============================================================
+
+Turn the six existing Homies into the founding members of a visible, functioning early community.
+
+Each Homie needs a persistent individual profile containing:
+- Stable unique ID and identity.
+- Name, appearance, age/life-stage fields if supported, and personality.
+- Needs: hunger, hydration, rest, safety, health, social connection, purpose.
+- Skills with levels, experience, learning progress, and practical effects.
+- Knowledge and discoveries, including who taught or shared them.
+- Current job, organization membership, responsibilities, and work schedule.
+- Goals, preferences, memories, relationships, and recent meaningful events.
+- Current activity, destination, task progress, and reason for choosing it.
+
+Do not make every Homie behave identically. Personalities, skills, needs, relationships, knowledge, and preferences must affect decisions.
+
+Create recognizable daily routines:
+- Wake, rest, eat, drink, socialize, work, learn, teach, explore, care for others, and sleep.
+- Select tasks based on priorities, skills, available resources, location, and community needs.
+- Use real destinations and world locations, not animation-only wandering.
+- Travel between homes, farms, workshops, research areas, storage, water, and shared spaces.
+- Avoid obstacles and other actors. Recover from blocked paths and unreachable tasks.
+- Use sensible task interruption and resumption when needs or emergencies change.
+- Show visible progress: collect, carry, deposit, construct, repair, cultivate, craft, inspect, teach, and interact.
+
+Homies must not teleport to complete ordinary tasks. Their work should be visible and spatially grounded. Use short, readable interactions and avoid repetitive idle loops.
+
+Scale beyond the six named founders only if the underlying population, housing, food, care, and performance systems genuinely support it. Do not fabricate a large population using duplicate models. If births/families are not feasible in this operation, build compatible data foundations and label them future work rather than pretending they are active.
+
+============================================================
+PHASE 2 — COMMUNITY, RELATIONSHIPS, AND SOCIAL LIFE
+============================================================
+
+Implement meaningful social relationships:
+- Friendship, trust, family/kinship links where applicable, mentorship, cooperation, disagreement, and reputation.
+- Social preferences and compatible/incompatible working styles.
+- Conversations or interaction events that can transfer information or influence decisions.
+- Shared activities, meals, celebrations, helping behavior, and community care.
+- Conflicts should be bounded and understandable, with peaceful resolution and no arbitrary hostility.
+
+Build a small but real community decision process:
+- Homies can identify common problems and propose priorities.
+- Relevant skilled members can contribute ideas.
+- A leader, council, or designated coordinator can be selected through a simple, explainable rule.
+- Community priorities influence work allocation but do not erase individual autonomy.
+- Homies may disagree, decline unsuitable assignments, or pursue personal goals unless an urgent survival need justifies interruption.
+
+Avoid writing an elaborate political simulation with no visible consequences. Every implemented social feature must influence behavior, relationships, work, or community outcomes.
+
+============================================================
+PHASE 3 — EDUCATION, SKILLS, AND THE LIVING KNOWLEDGE NETWORK
+============================================================
+
+Connect the existing discovery and material-science foundations to actual learning and work.
+
+Implement:
+- Skill progression through practice, observation, teaching, experimentation, and successful work.
+- Foundational skill domains such as agriculture, gathering, construction, crafting, medicine, material science, mechanics, research, and exploration.
+- Teaching sessions with a teacher, learner, subject, location, time cost, and measurable learning result.
+- Apprenticeship or mentorship relationships.
+- Knowledge records with discoverer, contributors, evidence, prerequisites, materials, confidence, and practical applications.
+- Knowledge sharing through direct teaching, collaboration, organizations, and documented records.
+- Learning loss or uncertainty only where appropriate; avoid arbitrary forgetting that frustrates players.
+- Knowledge should persist through save/load and be attributable to the Homies who discovered or improved it.
+
+A Homie who discovers a useful material property should be able to document it. Another Homie may apply that discovery to a tool. A third may improve the design. The game should record this chain and make it observable.
+
+Integrate with the existing Living Knowledge Network if present. If it is only a concept or partial system, implement a functional first slice and clearly report its limits.
+
+============================================================
+PHASE 4 — MATERIAL SCIENCE, ENGINEERING, AND EMERGENT INVENTION
+============================================================
+
+Create a practical early-technology loop. Inventions must not appear instantly from a menu.
+
+An invention should require some combination of:
+- Relevant knowledge and prerequisites.
+- A Homie or team with appropriate skills.
+- Available materials and tools.
+- A work location or facility.
+- Time and labor.
+- Prototype construction and testing.
+- A result: success, partial success, failure with useful evidence, or an improved design.
+
+Implement a small, coherent set of early technologies with real world effects. Choose what fits the current game architecture, for example:
+- Improved hand tools.
+- Better storage containers.
+- Irrigation channels or simple water distribution.
+- Food preservation or improved cooking equipment.
+- Reinforced building components.
+- A basic mechanical device such as a lever, pulley, or water-powered mechanism, if feasible.
+- A basic medical or sanitation improvement.
+
+Each implemented technology must:
+1. Have a defined recipe/design or research chain.
+2. Consume or use actual resources.
+3. Require labor/time and appropriate skills.
+4. Produce a tangible item, structure, or service.
+5. Affect a measurable game system.
+6. Be visible in the world or a meaningful interface.
+7. Persist after saving and reloading.
+
+Use the existing material library and material properties where possible. Do not create fake material names that have no properties or applications. Material traits such as strength, hardness, flexibility, density, heat resistance, conductivity, and durability should matter where implemented.
+
+Allow discoveries to combine in unexpected but bounded ways. Use explicit prerequisites and validated combinations rather than random magical inventions.
+
+============================================================
+PHASE 5 — ORGANIZATIONS AND REAL WORKPLACES
+============================================================
+
+Implement a first functional set of organizations:
+- Farm or growers' cooperative.
+- Workshop or makers' group.
+- Research/learning circle.
+- Community care or medical group.
+- Storage/trade group, if trade is implemented.
+
+Organizations require:
+- Persistent ID, purpose, members, leader/coordinator if applicable.
+- Work locations and facilities.
+- Goals and priority list.
+- Inputs, outputs, inventory, and labor requirements.
+- Production or service activity.
+- Operating status and performance.
+- Membership changes and contribution records.
+
+Facilities must do something. A workshop should enable crafting or prototyping. A farm should produce food. A research area should support experiments and learning. A care facility should support treatment or recovery if the health system is implemented.
+
+Do not add empty decorative buildings and call them organizations.
+
+============================================================
+PHASE 6 — FOOD, WATER, HEALTH, AND COMMUNITY WELFARE
+============================================================
+
+Connect basic needs to actual resources and work.
+
+Implement a modest, stable first version:
+- Food sources, gathering or cultivation, storage, consumption, and spoilage only if supported.
+- Clean water access, collection, storage, and consumption.
+- Basic nutrition or food-quality differences if they can be represented clearly.
+- Housing/shelter capacity and rest quality.
+- Sanitation and basic disease/contamination risk only if implemented with understandable rules.
+- Injuries or illness, treatment tasks, recovery, and caregiver skills where feasible.
+- Community alerts when food, water, shelter, or care becomes inadequate.
+
+Avoid a punitive survival grind. The simulation should encourage planning and cooperation, not constantly punish the player. Needs should influence behavior in readable ways.
+
+Use actual production and consumption flows. Do not create resources from nothing to hide shortages. Show resource sources, usage, reserves, and projected shortages where measurable.
+
+============================================================
+PHASE 7 — A REAL EARLY ECONOMY
+============================================================
+
+Build the foundations of an economy from actual goods and labor.
+
+For this operation:
+- Track production, consumption, storage, transfers, and shortages.
+- Support contribution records and basic exchange or trade between Homies/organizations if feasible.
+- Model value using scarcity, usefulness, labor, quality, and availability only where there is a working mechanism.
+- Keep barter or community allocation as the initial economic model if a robust currency system is not yet ready.
+- Create clean data structures for future wages, savings, currency, prices, businesses, contracts, taxes, and banking, but do not label those features implemented until they function.
+
+No arbitrary money balances, fake shop prices, or decorative market screens. Any economic UI must be driven by real inventory and transaction data.
+
+============================================================
+PHASE 8 — GOVERNANCE AND PLAYER INVOLVEMENT
+============================================================
+
+Provide four understandable interaction styles:
+1. Observe: watch the community without issuing tasks.
+2. Guide: set priorities, designate goals, or provide limited advice.
+3. Direct management: assign tasks or adjust organization priorities.
+4. Autonomous: allow the community to choose its own direction within its capabilities.
+
+Player influence must be visible and reversible. Community members can have their own preferences and may resist or decline unsuitable directions. Preserve the ability to pause, inspect, and review important decisions.
+
+Do not allow UI controls to falsely claim that a policy or command has been applied if it has not changed simulation state.
+
+============================================================
+PHASE 9 — CIVILIZATION OBSERVATORY UI
+============================================================
+
+Create a polished Civilization Observatory integrated into the existing landscape UI.
+
+The player should be able to inspect:
+- Community overview and population count.
+- Individual Homies, needs, skills, current tasks, relationships, and recent events.
+- Jobs, schedules, and organization membership.
+- Facilities, construction projects, and infrastructure.
+- Food, water, materials, storage, production, and consumption.
+- Knowledge, discoveries, research, prototypes, and inventions.
+- Community priorities and governance mode.
+- A chronological civilization timeline showing significant events and who contributed.
+
+Use compact, legible panels suitable for a phone in landscape. Preserve world visibility; do not cover the planet with oversized opaque menus. Support selection of a Homie from the world and opening that individual's profile. Selecting an organization, facility, or resource should locate its corresponding world object where possible.
+
+Every number displayed must come from actual simulation data. Clearly mark unknown, unavailable, or future information.
+
+============================================================
+PHASE 10 — MAJOR VISUAL ASCENSION: HOMIES, SETTLEMENT, AND WORLD
+============================================================
+
+This is a major visual quality operation. Do not settle for primitive low-poly placeholders or UI-only polish.
+
+Visual target:
+PREMIUM STYLIZED REALISM — detailed, expressive, cohesive, readable, colorful, physically grounded, and optimized.
+
+A. HOMIE CHARACTER QUALITY
+- Improve the six existing Homie models while preserving their distinct identities.
+- Improve silhouette, anatomy, proportions, facial readability, eyes, hair, clothing, footwear, tools, and material definition.
+- Use layered, well-designed clothing and practical work accessories.
+- Add secondary details that survive at normal gameplay camera distance.
+- Use consistent scale and grounded foot placement.
+- Preserve recognizable silhouettes so the player can distinguish characters quickly.
+- Avoid excessive polygons, transparent layers, or costly shader stacks.
+- Use shared materials, texture atlases or procedural texture reuse where appropriate.
+
+B. EXPRESSIVE CHARACTER ANIMATION
+Implement a polished, coherent animation state system:
+- Idle with breathing, subtle weight shifts, blinking, looking, and small purposeful gestures.
+- Walk, turn, accelerate, decelerate, stop, and change direction smoothly.
+- Work actions appropriate to tasks: gather, carry, plant, water, dig, build, hammer, craft, inspect, write, teach, treat, eat, drink, rest, and socialize.
+- Interactions should include readable body orientation, gaze direction, hand/prop contact where practical, and short transition animations.
+- Use smooth blending between states. No abrupt snapping, sliding feet, floating, or teleporting.
+- Use animation variation tied to personality, skill, fatigue, and task context without creating dozens of expensive unique rigs.
+- Add procedural secondary motion sparingly: clothing, hair, tools, and carried objects.
+- Use deterministic or seeded variation so animations do not flicker randomly every frame.
+
+C. ANIMATION PERFORMANCE
+- Prefer shared skeletal rigs, shared animation clips, instancing where appropriate, and reusable procedural animation functions.
+- Do not create a separate heavy animation system for every Homie.
+- Use distance-based animation LOD: full detail nearby, reduced update rate and simplified movement at distance, aggregate simulation for remote entities.
+- Pause or reduce updates for invisible, occluded, or off-screen actors.
+- Keep transitions and root motion stable when changing LOD.
+- Avoid per-frame allocations. Reuse vectors, quaternions, matrices, arrays, and scratch objects.
+- Do not update React state on every animation frame.
+- Use delta-time-safe animation and simulation scheduling.
+- Prevent animation updates from forcing expensive full-scene traversal.
+
+D. SETTLEMENT VISUALS
+Upgrade Verdant Haven so it feels inhabited and functional:
+- More coherent architectural language, varied building silhouettes, improved rooflines, windows, doors, trim, foundations, and material transitions.
+- High-quality wood, stone, clay, mineral, metal, glass, woven fibers, and organic materials using the existing material library.
+- Strong visual landmarks and clear paths between homes, farm, workshop, research, water, storage, and gathering spaces.
+- Functional props: workbenches, tools, baskets, storage containers, crop rows, irrigation, drying racks, lamps, signs, and work areas where supported.
+- Ground detail such as paths, packed soil, stones, vegetation borders, and small habitat transitions.
+- Keep structures grounded on the spherical planet surface and aligned to local terrain.
+- Use modular reusable construction pieces, not thousands of unique meshes.
+
+E. LIVING ENVIRONMENT AND ATMOSPHERE
+- Add restrained ambient motion: leaves, grasses, hanging objects, smoke/steam, water, subtle particles, and lighting changes.
+- Keep wind motion coherent and inexpensive.
+- Avoid constant clouds of particles or excessive bloom.
+- Use existing day/night and environmental systems to influence lighting naturally.
+- Improve contact shadows and material response without expensive real-time shadowing for every small object.
+- Preserve clear visual readability in daylight, twilight, and night.
+
+F. VISUAL FEEDBACK
+- Important discoveries, successful construction, completed research, and community milestones should have restrained, polished visual feedback.
+- Use brief effects, readable status indicators, and world animation—not giant intrusive effects.
+- Sound cues should be optional, consistent with existing audio settings, and not overlap excessively.
+
+============================================================
+PHASE 11 — MEDIUM-FIRST MOBILE PERFORMANCE ENGINEERING
+============================================================
+
+This phase is mandatory. Do not treat performance as cleanup after visual development.
+
+PRIMARY TARGET DEVICE CLASS:
+Moto G Play (2024)-class Android hardware, mobile browser/installed web app, landscape orientation.
+
+MEDIUM IS THE BASELINE:
+- Medium must target stable 30 FPS or better during ordinary gameplay on target-class hardware, with a goal of 60 FPS where hardware and browser allow.
+- Do not guarantee 60 FPS without real-device measurement.
+- Avoid long frame spikes, stutters, input lag, and thermal runaway.
+- If target hardware cannot sustain the visual target, adapt expensive effects gracefully while preserving character/scene quality.
+
+Use measured frame budgets:
+- 30 FPS frame budget: 33.3 ms.
+- 60 FPS frame budget: 16.7 ms.
+Profile CPU simulation, animation, render submission, GPU effects, and UI separately where possible.
+
+Implement and measure:
+1. Shared geometry/materials and draw-call reduction.
+2. Instancing or batching for repeated props, vegetation, and suitable character parts.
+3. Frustum and horizon/occlusion culling.
+4. Distance-based mesh and animation LOD.
+5. Adaptive shadow quality and update cadence.
+6. Texture resolution and memory budgets appropriate to each preset.
+7. Pixel ratio and render scale controls.
+8. Bloom and post-processing budgets; keep Medium restrained and efficient.
+9. Particle caps and distance culling.
+10. Reuse of scratch objects and zero-allocation hot paths.
+11. Avoid unnecessary React renders and expensive UI subscriptions.
+12. Fixed-step simulation separate from render interpolation.
+13. Stagger AI, needs, inventory, and organization updates over scheduled ticks.
+14. Spatial partitioning for pathfinding, proximity, and interactions.
+15. Efficient path reuse and stuck recovery.
+16. Resource disposal and safe scene transitions.
+17. Avoid unbounded caches, event histories, and population growth.
+18. Thermal-aware adaptive quality if reliable browser/device signals exist; otherwise use measured frame pacing, not guessed temperature.
+
+Create sensible budgets for:
+- Active nearby Homies.
+- Distant Homies.
+- Remote/aggregated Homies.
+- Animated settlement props.
+- Particles.
+- Shadow-casting objects.
+- Simulation work per tick.
+
+Do not silently remove actors or stop the simulation to hit a benchmark. Remote entities must continue meaningful aggregated simulation and preserve accumulated results.
+
+GRAPHICS PRESET EXPECTATIONS:
+- Low: essential materials and lighting, minimal post-processing, conservative actor/prop budgets, reduced animation detail.
+- Medium: polished baseline with good materials, readable shadows, expressive nearby animations, restrained ambient effects, appropriate LOD and stable performance.
+- High: improved shadows, material detail, view distance, effects, and animation density.
+- Ultra: maximum supported visual quality, additional effects and detail, with clear warnings that performance depends on hardware.
+
+The graphics preset must change actual rendering behavior, not just a label. Medium must not be visually reduced to primitive geometry to achieve a benchmark.
+
+Create or improve an in-game performance diagnostics panel showing:
+- Current preset and render scale.
+- FPS and frame-time history/percentiles where available.
+- CPU simulation and animation costs.
+- Draw calls, triangles, active actors, visible actors, and particle counts where available.
+- Memory/heap where supported.
+- Current LOD/quality adaptation state.
+
+Do not fabricate metrics. Mark unsupported measurements as unavailable. Diagnostics must be low overhead and disabled or sampled conservatively during normal play.
+
+============================================================
+PHASE 12 — SAVE DATA, MIGRATION, AND DETERMINISTIC CONTINUITY
+============================================================
+
+Extend the actual current save schema safely. Do not assume v4 is still the latest; inspect it first.
+
+Persist the data needed to resume:
+- Homie identities, needs, skills, goals, schedules, task states, relationships, and memories/events within bounded limits.
+- Organizations, memberships, facilities, work projects, and inventories.
+- Knowledge, discoveries, research, prototypes, recipes/designs, and invention lineage.
+- Food, water, material production/consumption, and storage.
+- Community priorities and governance settings.
+- New visual/accessibility/performance settings only if not already persisted.
+
+Requirements:
+- Backward-compatible migrations from every supported prior schema.
+- Validate data before applying it.
+- Preserve backup-before-write and safe import/export.
+- Avoid serializing transient GPU objects, render state, or unbounded histories.
+- Reconstruct visual entities from stable simulation data.
+- Save/reload must not duplicate Homies, organizations, inventories, discoveries, or structures.
+- Save during active tasks and resume coherently.
+- Maintain deterministic behavior where the existing simulation uses seeded systems.
+
+============================================================
+PHASE 13 — TESTING AND ACCEPTANCE CRITERIA
+============================================================
+
+Build and test the actual project. Add tests for:
+- Homie needs and task priority.
+- Task assignment, interruption, travel, completion, and recovery.
+- Skill progression and teaching.
+- Knowledge attribution and sharing.
+- Resource production, consumption, transfers, and shortage behavior.
+- Organization inputs/outputs and membership.
+- Invention prerequisites, material costs, time, prototype results, and tangible effects.
+- Governance modes and autonomy.
+- Save/load, migration, backup, import/export, and duplicate prevention.
+- LOD transitions and simulation continuity.
+- Animation state transitions and stable movement.
+- Touch camera and UI input protection remain functional.
+- Existing Wildling genetics, ecology, habitat editing, movement, and persistence still work.
+
+Run:
+- Production build.
+- TypeScript/type checks.
+- Unit/integration tests.
+- Headless browser checks at desktop and mobile landscape dimensions.
+- Test title/overview/Genesis, civilization entry, selecting Homies, issuing guidance, opening observatory, watching work, saving/reloading, and returning to normal planet exploration.
+- Check console errors/warnings and resource cleanup.
+
+PERFORMANCE TESTS:
+- Compare against the pre-operation Medium baseline.
+- Test the existing eight Wildling species plus the six Homies and the new civilization systems active together.
+- Test idle, normal activity, multiple simultaneous tasks, camera movement, opening/closing panels, and save/load.
+- Record frame-time distribution, not just average FPS.
+- Report render calls, triangles, CPU simulation, animation cost, heap/memory if available, and actor counts.
+- Use realistic browser/device measurements. Headless Chromium with SwiftShader is not a physical Android GPU benchmark.
+- Clearly state if physical Android testing remains pending.
+
+Acceptance:
+1. Existing game systems still function.
+2. The six Homies visibly perform real tasks in the world.
+3. At least one meaningful knowledge/teaching flow works.
+4. At least one organization performs real work with actual inputs/outputs.
+5. At least one early invention is researched/prototyped and produces a tangible effect.
+6. Food/water/resource flows are connected to real inventories and consumption for the systems claimed as implemented.
+7. Civilization Observatory displays actual simulation data.
+8. Homie visuals and animations are measurably improved without excessive frame cost.
+9. Medium is the tested optimization baseline, not a placeholder quality setting.
+10. Save/load and migrations preserve the new systems.
+11. Build and tests pass, or failures are explicitly listed with causes.
+
+============================================================
+PHASE 14 — HONEST COMPLETION REPORT
+============================================================
+
+At completion, provide a detailed report with these sections:
+
+A. Existing systems preserved.
+B. New systems fully implemented and playable.
+C. Systems partially implemented.
+D. Architecture-only/future foundations.
+E. Homie behaviors and visible world actions.
+F. Organizations, economy, knowledge, and inventions that actually function.
+G. Visual improvements to Homies, buildings, environment, lighting, and UI.
+H. Animation improvements and state coverage.
+I. Performance changes and before/after measurements.
+J. Medium preset results, with device/browser and test conditions.
+K. Save schema version and migration results.
+L. Build, type-check, tests, and browser QA.
+M. Known bugs, limitations, and next recommended operation.
+N. Physical Android testing still required.
+
+Never claim a feature is complete because a UI panel or data type exists. Distinguish architecture from functioning gameplay. Never invent performance numbers or claim physical Android validation without running it.
+
+FINAL CREATIVE DIRECTION
+MICROVERSE should feel like a living world that the player can quietly observe for hours. A Homie should have a reason to wake up, a destination, a job, relationships, discoveries, and a contribution to the community. The player should be able to zoom in and witness a chain of learning and invention unfold through visible actions.
+
+The world must look beautiful, feel alive, and remain smooth. Prioritize MEDIUM performance while retaining a premium visual identity. Build on the existing game—do not restart it.
+
+BEGIN BY INSPECTING THE EXISTING PROJECT AND ESTABLISHING THE MEDIUM PERFORMANCE BASELINE. THEN IMPLEMENT THE OPERATION IN ORDER, TESTING AS YOU GO.

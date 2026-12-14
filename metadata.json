@@ -1,0 +1,6 @@
+{
+  "name": "MICROVERSE: Living Worlds",
+  "description": "An interactive 3D living-universe sandbox starting with Genesis — explore procedurally generated worlds, scan geological wonders, and build a living cosmos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

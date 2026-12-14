@@ -1,0 +1,230 @@
+MICROVERSE: LIVING WORLDS
+OPERATION 4 — BIODIVERSITY EXPANSION & LIVING HABITATS
+New biological families • Advanced genetics • Ecological systems • Habitat sculpting • Fluid planetary touch controls
+
+DEVELOPMENT MODE: MAX
+
+PROJECT DIRECTIVE
+Continue the existing MICROVERSE: LIVING WORLDS project. This is an expansion, not a rebuild. Inspect the actual code before changing anything.
+
+The existing project includes Genesis procedural 3D planet systems; Living Universe and Homie foundations; Visual Ascension terrain, materials, vegetation, lighting, and settlement visuals; four live Wildling species (Forest Stalker, Prismwing, Opalfin, Dewhopper); Mendelian genetics and food-web foundations; Verdant Haven; four graphics presets; Operation 3.5 performance stabilization, navigation, three-tier simulation scheduling, smooth locomotion, diagnostics, and Save Schema v3 compatibility; fullscreen landscape mode; and desktop mouse/keyboard controls.
+
+Preserve all working systems. Reuse existing creature builders, navigation, animation, genetics, rendering, simulation scheduling, camera, and persistence architecture. Do not claim a feature is complete if it is only a placeholder, UI, or data model. Implement working gameplay behavior and test it.
+
+PRIMARY GOALS
+1. Add distinct reptilian and insectoid biological families.
+2. Expand natural genetics, lineage, and ecological relationships.
+3. Make habitats editable and environmentally meaningful.
+4. Support ecological change across generations.
+5. Add responsive, natural, fluid pinch-zoom, rotate, and move controls for landscape touchscreens.
+6. Preserve stable performance, especially on Android Medium settings.
+
+PHASE 0 — INSPECT AND PROTECT
+Inspect species data, creature builders, animation, genetics, food web, habitat/environment systems, navigation, camera controls, pointer/touch handling, graphics presets, simulation scheduling, and save migration. Review Operation 3.5 diagnostics. Identify existing gesture handling and CSS touch-action rules. Do not replace working systems, remove existing content, create duplicate loops/listeners, or break save compatibility.
+
+PHASE 1 — TWO NEW BIOLOGICAL FAMILIES
+
+REPTILIAN FAMILY
+Species 5: EMERALD RUNNER
+- Agile terrestrial/climbing reptile with emerald, jade, turquoise, and subtle violet scale variation.
+- Distinct head, eyes, jaw, torso, tail, articulated limbs, and gripping feet.
+- Climb suitable rocks, trunks, and terrain surfaces.
+- Temperature-aware basking, shelter selection, and species-appropriate foraging.
+- Distinct walking, running, climbing, turning, feeding, basking, and resting animations.
+
+Species 6: OBSIDIAN SHELLBACK
+- Heavier, slower armored reptile with dark obsidian-like protective plates and mineral variation.
+- Clearly articulated limbs, neck, head, armor/shell, and tail.
+- Defensive behavior, suitable terrain preferences, shelter seeking, and meaningful tradeoffs from its armor.
+- Distinct locomotion, turning, feeding, resting, and defensive animations.
+- Armor must not make it invulnerable or automatically dominant.
+
+INSECTOID FAMILY
+Species 7: JEWELBACK
+- Six-legged beetle-like organism with iridescent opal, emerald, bronze, and dark mineral chitin.
+- Distinct head, antennae, thorax, abdomen, six articulated legs, and elytra.
+- Coordinated ground locomotion, climbing where suitable, feeding, grooming, defense, and rest.
+- Implement colony/social behavior only where supported by its actual species design.
+
+Species 8: GLIMMERDART
+- Dragonfly-inspired flying insect with transparent iridescent wings and a distinct articulated body.
+- Believable flight, hovering, turning, landing, perching, and takeoff.
+- Species-appropriate pollination or insect-prey relationships.
+- Flight has energy costs; avoid permanent effortless hovering.
+
+All four new species must have recognizable silhouettes at normal gameplay zoom, articulated anatomy, genome-driven variation, species-specific habitat preferences, temperature tolerances, diets, activity patterns, sensory abilities, and distinct locomotion. Integrate with existing navigation and simulation scheduling. They must travel meaningfully and avoid obstacles. They must not be recolored copies of existing creatures.
+
+PHASE 2 — ADVANCED GENETICS AND LINEAGES
+Extend the current Mendelian genetics system rather than replacing it.
+
+Support appropriate combinations of:
+- Dominant/recessive inheritance.
+- Polygenic traits and useful multiple alleles.
+- Recombination and inherited variation.
+- Controlled natural mutation probabilities.
+- Heritable appearance, physiological, and behavioral traits.
+- Environment-influenced phenotype where appropriate.
+- Genetic diversity and inbreeding considerations.
+- Individual ancestry, parent/offspring records, generations, inherited traits, mutations, and population-level trait trends.
+
+Breeding rules:
+- Do not allow arbitrary crossbreeding between unrelated biological families.
+- Define compatibility categories: fully compatible, compatible with limitations, limited/rare compatibility, incompatible, unknown.
+- Only implement viable hybrids where species biology and genetics support them.
+- Do not guarantee hybrids are stronger or better.
+- Include tradeoffs, fertility, viability, and inherited variation where supported.
+- Rarity must not equal strength or economic value.
+- No guaranteed player-controlled mutation machine.
+
+Add a mobile-readable genetics and lineage inspection interface. Preserve existing genetics data and migrate saves safely.
+
+PHASE 3 — HABITAT SCULPTING
+Create functional tools to influence local environments:
+- Raise/lower terrain within safe bounds.
+- Create shallow pools or small water features.
+- Add/remove suitable vegetation.
+- Place rocks, logs, shelters, nesting/perching structures.
+- Restore or cultivate wetlands.
+- Create feeding and shelter zones.
+- Inspect habitat suitability before and after changes.
+
+Use the existing procedural planet architecture and respect planetary curvature. Persist edits. Avoid full-planet regeneration for local edits. Prevent impossible slopes, floating objects, buried creatures, and broken navigation. Update only affected navigation/habitat caches. Provide undo or confirmation for destructive edits where practical. Make tools usable on landscape touchscreens.
+
+Habitat edits must have real ecological consequences. Water can create wetlands; flowering plants can attract pollinators; rocks and shelter can benefit reptiles/insects; vegetation removal can reduce food and cover; fragmentation can change movement and population distribution. These must be simulated consequences, not cosmetic effects.
+
+PHASE 4 — LIVING ECOLOGICAL RELATIONSHIPS
+Expand the existing food web with appropriate:
+- Herbivory, predation, scavenging.
+- Pollination and seed dispersal.
+- Competition for food, water, shelter, and territory.
+- Shelter sharing/avoidance.
+- Predator avoidance.
+- Resource depletion and regeneration.
+- Habitat carrying capacity and population pressure.
+- Environmental and seasonal responses where supported.
+
+Do not force every species into every interaction. Define ecological roles for all eight live species. Interactions must affect actual state: food availability, energy/survival needs, plant reproduction/spread where applicable, population trends, habitat suitability, and behavior. Avoid scripted scenes that do not change simulation state. Prevent runaway growth and resource collapse through meaningful population and resource dynamics, not arbitrary despawning.
+
+PHASE 5 — AUTONOMOUS EVOLUTION AND POPULATION CHANGE
+Use the existing scheduler for long-term ecological change:
+- Reproduction and generational turnover.
+- Inherited trait-frequency changes.
+- Environmental selection pressures.
+- Migration and habitat preference.
+- Local population growth/decline.
+- Genetic diversity tracking.
+- Adaptation trends across generations.
+
+Evolution must emerge from inheritance, variation, reproduction, and environmental pressures. Do not claim full evolution if the system only randomly changes a few stats. Keep outcomes consistent across graphics presets. Provide an understandable way to inspect population and lineage trends.
+
+PHASE 6 — HOMIE SCIENCE
+Connect the ecosystem to Homie learning and knowledge systems. Homies should observe species, record anatomy and behavior, study habitat preferences and food webs, compare genetics, investigate biological materials, document ecological patterns, and share findings. Where supported, discoveries become reusable knowledge. Make research observable: Homies travel to observation locations, use tools, take notes, discuss findings, and collaborate when the underlying systems allow it. Do not create fake research animations without actual research state or progression.
+
+PHASE 7 — PLANETARY TOUCH CONTROLS: ROTATE, PINCH-ZOOM, MOVE
+CRITICAL FEATURE. Build a natural, responsive, fluid touchscreen camera experience primarily for Android phones/tablets in landscape. The player should feel as if they are physically holding and exploring a miniature living planet.
+
+ONE-FINGER ROTATION
+- Drag one finger on the interactive planet viewport to rotate the globe.
+- Immediate, stable tracking; intuitive horizontal and vertical sensitivity.
+- Subtle inertial momentum after release with smooth predictable decay.
+- No jitter, overshoot, snapping, or unexpected axis flips.
+- Preserve camera orientation and planet alignment.
+
+TWO-FINGER PINCH ZOOM
+- Pinch inward to zoom out; spread fingers to zoom in.
+- Smooth continuous response proportional to finger separation.
+- Keep the point/region between fingers visually stable as much as the camera model allows.
+- Avoid jumps when a second finger is added/removed.
+- Sensible minimum/maximum distances.
+- Smooth damping without noticeable input lag.
+- Support orbital overview and close inspection of terrain, plants, minerals, and creatures.
+
+TWO-FINGER PAN / MOVE
+- Provide intuitive two-finger pan/camera movement appropriate to the existing camera model.
+- Distinguish pan from pinch and rotation.
+- If true pan conflicts with a globe-centered camera, adjust the camera target naturally without distorting or unpredictably displacing the planet.
+- Make behavior consistent and predictable.
+
+COMBINED GESTURES
+- Support simultaneous pinch and pan where practical.
+- Transition smoothly between one-finger rotation and two-finger gestures.
+- Lifting one finger during a two-finger gesture must not cause a sudden jump.
+- Track active pointer/touch identifiers correctly.
+- Handle cancellation, interruptions, and focus changes.
+- Never leave the camera stuck in a gesture state.
+
+UI INPUT PROTECTION
+- Gestures must start on the interactive planet viewport only.
+- Touching buttons, panels, sliders, tabs, or menus must not move the planet.
+- Preserve scrolling and interaction inside UI panels.
+- Use appropriate pointer capture and CSS touch-action behavior without breaking UI controls or Android system gestures.
+- Prevent duplicate touch/pointer processing.
+- Clean up listeners correctly.
+- Preserve desktop mouse drag, wheel zoom, and keyboard controls.
+
+FEEL AND RESPONSIVENESS
+- Immediate input response, frame-rate-independent calculations, smooth but not sluggish damping.
+- Sensitivity should work across screen sizes and pixel densities.
+- Fullscreen, viewport resizing, and landscape changes must not break gestures.
+- Preserve portrait fallback if supported, but prioritize landscape.
+- Provide optional sensitivity settings if needed.
+- Provide a reset-camera/orbital-overview control.
+
+CAMERA TESTS
+Test one-finger horizontal, vertical, and diagonal rotation; pinch in/out; two-finger pan; combined pinch/pan; finger addition/removal; cancellation; gestures starting on UI; rapid gestures; camera movement with active Wildlings; close-up terrain inspection; fullscreen entry/exit; and overview transitions. Test 844×390 and other available landscape sizes. Browser emulation does not prove physical Android touch latency or multitouch behavior. Report physical-device testing honestly.
+
+PHASE 8 — MOBILE UI
+Ensure genetics, habitat, and camera features fit landscape mobile screens. Use readable labels and adequate touch targets. Keep controls reachable without obscuring the planet. Respect safe areas and prevent clipped/overlapping panels. Preserve fullscreen and landscape controls.
+
+PHASE 9 — PERFORMANCE
+Use Operation 3.5 architecture:
+- Spatial partitioning for ecological interactions; avoid all-pairs comparisons.
+- Reduced update frequency for distant populations.
+- Cache static habitat/navigation information.
+- Invalidate only affected caches after local edits.
+- Reuse geometry/materials and use instancing/LOD appropriately.
+- Avoid per-frame allocations in camera and creature loops.
+- Keep rendering separate from simulation.
+- Avoid excessive React renders during touch gestures.
+- Keep camera fluid while the ecosystem is active.
+
+Compare identical scenes, camera positions, presets, and populations before/after. Do not optimize by disabling ecology or turning creatures into static decorations.
+
+PHASE 10 — SAVE AND BACKWARD COMPATIBILITY
+Preserve Save Schema v3 and safely migrate if a schema update is necessary. Persist new species identities/states, genetics/lineage, reproduction records, relevant ecological state, habitat edits, and Homie research. Do not serialize temporary render objects or active pointer events. Older saves must retain existing species, discoveries, Homies, settlement progress, and planet customization. Validate imports and preserve backup-before-write behavior.
+
+PHASE 11 — TESTING AND ACCEPTANCE
+Run TypeScript/lint, production build, all existing tests, and new tests for:
+- New species data, movement, and behavior.
+- Genetics inheritance, lineage, and compatibility.
+- Habitat edit persistence and ecological consequences.
+- Food-web interactions and population stability.
+- Simulation scheduling.
+- Camera gesture state/transition and UI input priority.
+- Save migration and reload continuity.
+
+Browser QA: desktop 1440×900; mobile landscape 844×390 and other available sizes; all four graphics presets; overview and close-up; active populations; habitat editing while organisms are active; camera gestures while the world is running.
+
+Report actual measurements. Distinguish software WebGL from hardware GPU testing. Do not claim Android hardware performance or touch validation unless performed on a physical device.
+
+PHASE 12 — COMPLETION REPORT
+Report:
+1. Files inspected and modified.
+2. New species actually implemented and their biological distinctions.
+3. Anatomy and animation quality.
+4. Genetics, lineage, breeding, and compatibility behavior.
+5. Habitat sculpting tools and actual ecological effects.
+6. Food-web and population behavior.
+7. Homie research capabilities.
+8. One-finger rotation, pinch zoom, two-finger pan, combined gestures, and UI protection.
+9. Desktop control preservation.
+10. Performance before/after.
+11. Save schema and migration compatibility.
+12. Build and test results.
+13. Physical Android testing status.
+14. Known limitations and planned-but-unimplemented features.
+
+FINAL DIRECTIVE
+MICROVERSE must feel like a living planetary ecosystem, not a static collection of models. New species must behave as distinct organisms. Genetics must matter across generations. Habitat changes must influence life. Homies must learn from the world. The player must be able to rotate, pinch-zoom, move the camera, and inspect the living planet with responsive, fluid landscape touch controls.
+
+Protect the existing project. Reuse the stabilized architecture. Implement real systems. Test thoroughly. Report honestly. Build the next stage without sacrificing performance, autonomy, visual quality, or touch responsiveness.

@@ -1,0 +1,11 @@
+{
+  "name": "MICROVERSE: Living Worlds",
+  "short_name": "MICROVERSE",
+  "description": "Living-universe 3D sandbox starting with Genesis.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#050811",
+  "theme_color": "#050811"
+}

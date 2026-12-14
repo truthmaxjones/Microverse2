@@ -1,0 +1,442 @@
+# MICROVERSE: LIVING WORLDS
+# OPERATION: VISUAL ASCENSION
+## MAX GRAPHICS OVERHAUL — PREMIUM STYLIZED REALISM
+
+You are upgrading an existing game project: MICROVERSE: LIVING WORLDS.
+
+This is a major visual-quality operation. The current graphics are too simple, basic, and low quality. The world currently looks like an early prototype rather than a premium, visually rich 3D living-world simulation.
+
+Our objective is to transform the actual in-game graphics into a beautiful, detailed, immersive experience.
+
+Do not rebuild the project from scratch. Do not replace working systems with mockups. Inspect the existing codebase and upgrade the real rendering pipeline, 3D assets, geometry, materials, shaders, lighting, animations, and environment.
+
+## 1. VISUAL IDENTITY — PREMIUM STYLIZED REALISM
+
+Establish a consistent visual identity across the entire game:
+
+- Premium stylized realism.
+- Detailed 3D environments.
+- Beautiful, expressive, recognizable creatures.
+- Rich natural colors and believable materials.
+- Sophisticated lighting and atmospheric depth.
+- Organic shapes and convincing anatomy.
+- Detailed environmental storytelling.
+- Visually distinctive planets and ecosystems.
+
+The target is a world that looks professionally art-directed, not like a collection of primitive geometric objects.
+
+Use the visual ambition of premium modern 3D simulation and adventure games while maintaining a distinctive Microverse identity.
+
+Avoid:
+- Primitive-looking placeholder geometry.
+- Flat, empty terrain.
+- Excessively polygonal trees and plants.
+- Repetitive vegetation.
+- Flat lighting and lifeless materials.
+- Generic creature designs.
+- Oversaturated plastic-looking surfaces.
+- Fake visual upgrades that only change UI labels.
+
+## 2. TERRAIN AND PLANET SURFACE OVERHAUL
+
+Upgrade the actual Genesis planetary surface.
+
+Implement improvements to:
+
+- Terrain mesh resolution and displacement quality.
+- Natural elevation transitions.
+- Hills, valleys, ridges, cliffs, rock formations, and geological features.
+- Terrain erosion and weathering effects where feasible.
+- Detailed ground textures.
+- Multiple terrain material layers.
+- Grass, soil, stone, sand, mud, and mineral surfaces.
+- Natural biome transitions.
+- Procedural terrain detail based on location and environmental conditions.
+
+Terrain should have visible depth and surface complexity when the camera moves closer.
+
+Implement distance-based detail:
+- Distant terrain uses optimized geometry and shading.
+- Medium-distance terrain displays meaningful surface detail.
+- Nearby terrain displays higher-quality geometry and textures.
+
+Do not simply increase polygon counts everywhere. Use adaptive tessellation, LOD, instancing, and efficient rendering.
+
+## 3. VEGETATION AND ENVIRONMENTAL DETAIL
+
+Upgrade vegetation from basic shapes into convincing 3D environmental assets.
+
+Create procedural or reusable asset families for:
+
+- Large trees with branching structures and detailed canopies.
+- Smaller trees and saplings.
+- Bushes and shrubs.
+- Detailed grass clusters.
+- Ferns and broad-leaf plants.
+- Flowers and flowering plants.
+- Moss, roots, vines, and ground cover.
+- Mushrooms and fungal growth.
+- Aquatic vegetation.
+- Bioluminescent plants where appropriate.
+
+Vegetation must have variation in shape, scale, color, density, and placement.
+
+Use instanced geometry, efficient shaders, and distance-based LOD.
+
+Add subtle environmental animation:
+- Wind-driven foliage movement.
+- Grass movement.
+- Branch and leaf movement.
+- Water movement.
+- Environmental particles where appropriate.
+
+Vegetation must respond to biome, moisture, sunlight, elevation, and environmental conditions.
+
+## 4. ROCKS, MINERALS, AND MATERIAL SCIENCE
+
+Develop a visually impressive material library.
+
+Include realistic-looking:
+- Granite and basalt.
+- Limestone and sandstone.
+- Obsidian.
+- Quartz and crystal formations.
+- Emerald-like mineral deposits.
+- Opal and iridescent minerals.
+- Metallic ores.
+- Ancient geological formations.
+- Unusual fictional minerals.
+
+Implement convincing material properties:
+- Roughness.
+- Metallic response.
+- Specular reflections.
+- Surface imperfections.
+- Transparency where appropriate.
+- Refraction where supported.
+- Subsurface effects where useful.
+- Emissive and bioluminescent effects.
+
+Crystals should have distinct facets and convincing light interaction rather than looking like simple colored polygons.
+
+This material library must be reusable for future planets, buildings, creatures, equipment, and technologies.
+
+## 5. WATER AND ATMOSPHERE
+
+Improve all environmental rendering.
+
+Water should include:
+- Animated surface movement.
+- Depth-based color variation.
+- Reflections and highlights.
+- Shoreline transitions.
+- Transparency where performance permits.
+- Underwater visual treatment.
+- Waterfalls, streams, and small bodies of water where appropriate.
+
+Atmospheric improvements:
+- Better sky rendering.
+- Sunlight and directional lighting.
+- Atmospheric haze.
+- Volumetric-style cloud presentation where practical.
+- Fog and environmental depth.
+- Dynamic day/night lighting.
+- Weather-related lighting changes.
+- Rain and storm effects when supported by existing systems.
+
+The environment should feel alive and visually connected rather than like separate objects placed on a flat background.
+
+## 6. WILDLING VISUAL EVOLUTION
+
+Creatures are one of the most important parts of Microverse.
+
+Upgrade the actual creature rendering and anatomy systems.
+
+Every Wildling should have a recognizable biological identity.
+
+Improve:
+- Body proportions.
+- Anatomical structure.
+- Head and facial geometry.
+- Eyes and expressions.
+- Limbs and joints.
+- Feet, paws, claws, tails, wings, fins, shells, and other species-specific structures.
+- Skin, scales, fur, feathers, chitin, and other surface materials.
+- Color patterns and markings.
+- Natural movement and animation.
+
+Create reusable anatomical systems for different biological families:
+- Mammalian.
+- Reptilian.
+- Avian.
+- Insectoid.
+- Amphibious.
+- Aquatic.
+- Serpentine.
+- Crustacean.
+- Fungal and botanical.
+- Crystalline and exotic organisms.
+
+Individual genetic variation must be reflected visually when the underlying genetic systems exist.
+
+For example, two Forest Stalkers should not look like identical copies with different colors. Their body proportions, markings, fur, facial features, and other inherited traits should create recognizable individual differences.
+
+Improve animations:
+- Walking and running.
+- Turning and looking.
+- Eating and drinking.
+- Resting and sleeping.
+- Investigating.
+- Social interactions.
+- Species-specific movement.
+- Natural idle behavior.
+
+Avoid robotic movement and floating feet.
+
+Do not claim all species are complete if only a prototype species is implemented. Upgrade the actual available species and build reusable foundations for future ones.
+
+## 7. HOMIE CHARACTER QUALITY
+
+Prepare the character rendering system for detailed autonomous humanoid inhabitants.
+
+Improve or establish:
+- Anatomically convincing body structures.
+- Distinct facial geometry.
+- Expressive eyes.
+- Hair and other biological features.
+- Detailed clothing and equipment.
+- Different body types and proportions.
+- Material variation.
+- Natural walking and working animations.
+- Character identity and visual variation.
+
+Homies should eventually look like individuals from a living civilization, not identical generic humanoid models.
+
+If Homie systems are not yet implemented, build reusable character foundations without inventing functional characters that do not exist.
+
+## 8. LIGHTING AND RENDERING ENGINE
+
+This is a major priority.
+
+Inspect the existing rendering pipeline and improve it.
+
+Implement the best practical combination of:
+- Physically based materials.
+- High-quality directional lighting.
+- Ambient illumination.
+- Ambient occlusion.
+- Contact shadows.
+- Improved shadow filtering.
+- Screen-space reflections where appropriate.
+- Environment reflections where feasible.
+- Bloom for controlled emissive effects.
+- Tone mapping.
+- Color grading.
+- Atmospheric depth.
+- Improved anti-aliasing.
+- Shader optimization.
+
+Lighting must create depth and make materials look different from one another.
+
+A rock, leaf, crystal, metal surface, creature's fur, and water surface must not all look like the same flat material.
+
+Use high-quality visual effects selectively. Avoid excessive bloom, noisy effects, or visual clutter.
+
+## 9. CAMERA AND PRESENTATION
+
+Improve the actual gameplay camera experience.
+
+When zooming toward the planet:
+- The surface should reveal meaningful detail.
+- Terrain should gain detail progressively.
+- Vegetation and geological formations should become more recognizable.
+- Creatures should become visible and identifiable.
+- Environmental effects should become more apparent.
+
+Provide smooth camera movement and transitions.
+
+Prevent objects from popping abruptly into existence.
+
+Improve camera clipping, depth handling, and visual composition.
+
+The player should feel as though they are exploring a real miniature world.
+
+## 10. GRAPHICS SETTINGS — REAL QUALITY DIFFERENCES
+
+Keep the existing Low, Medium, High, and Ultra graphics settings.
+
+However, these settings must control real rendering quality.
+
+LOW:
+- Reduced rendering resolution where needed.
+- Simplified geometry and shaders.
+- Aggressive distance-based LOD.
+- Reduced shadow quality and effects.
+- Reduced environmental density.
+
+MEDIUM:
+- Our Android baseline.
+- Good terrain detail.
+- Meaningful vegetation density.
+- Proper creature materials.
+- Good lighting and shadows.
+- Stable performance on modest mobile hardware.
+
+HIGH:
+- Higher geometry and texture quality.
+- Improved shadows and ambient occlusion.
+- Greater vegetation density.
+- Better reflections and environmental effects.
+- More sophisticated visual detail.
+
+ULTRA:
+- Highest supported texture and geometry quality.
+- Advanced lighting and shadow settings.
+- Maximum practical vegetation and environmental detail.
+- Highest-quality material effects.
+- Enhanced atmospheric presentation.
+
+Do not make Ultra a fake setting that only changes a number.
+
+Graphics settings must never change the underlying simulation accuracy, creature intelligence, genetics, civilization behavior, or world progression.
+
+## 11. ANDROID PERFORMANCE AND OPTIMIZATION
+
+Microverse is an Android-first game.
+
+Performance matters as much as appearance.
+
+Optimize for:
+- Mobile GPU limitations.
+- Limited memory.
+- Thermal throttling.
+- WebGL compatibility.
+- Battery consumption.
+- Rendering resolution.
+- Shader complexity.
+- Draw calls.
+- Geometry memory.
+- Texture memory.
+- GPU resource disposal.
+
+Use:
+- Instanced rendering.
+- Frustum culling.
+- Distance-based LOD.
+- Texture atlases where appropriate.
+- Efficient material reuse.
+- Adaptive resolution.
+- Geometry reuse.
+- Shader optimization.
+- Efficient animation updates.
+- Object pooling where useful.
+
+The Medium preset must remain a practical target for modest Android devices, including devices with limited GPU resources.
+
+Do not sacrifice the entire visual experience to optimize for the weakest device. Scale visual quality intelligently.
+
+## 12. VISUAL CONSISTENCY ACROSS THE GAME
+
+The visual overhaul must establish reusable standards.
+
+Future content should inherit the same visual quality:
+- New planets.
+- New biomes.
+- New Wildling species.
+- Homies.
+- Buildings.
+- Settlements.
+- Technology.
+- Materials.
+- Vehicles.
+- Environmental effects.
+- Civilizations.
+
+Do not improve only one showcase area while leaving the rest of the game visually primitive.
+
+Build reusable asset, material, shader, lighting, and animation systems.
+
+## 13. PRESERVE EXISTING PROJECT FUNCTIONALITY
+
+Before making changes, inspect the current project and document its architecture.
+
+Preserve all working systems, including:
+- Genesis planet generation.
+- Seed determinism.
+- Planet rotation and camera controls.
+- Biome generation.
+- Discovery landmarks.
+- Discovery Journal.
+- Scanner.
+- Save/load and backup recovery.
+- Graphics settings.
+- Audio settings.
+- Landscape/fullscreen behavior.
+- Mobile interface and safe areas.
+- Existing future-life architecture.
+- Existing simulation and expansion interfaces.
+
+Do not remove working features to make room for visual changes.
+
+Do not replace real systems with static demonstrations.
+
+Do not break save compatibility. Implement migrations if necessary.
+
+## 14. QUALITY ASSURANCE
+
+After implementation:
+
+1. Run TypeScript checks.
+2. Run the production build.
+3. Run existing automated tests.
+4. Add tests for any new rendering configuration or asset-generation logic where appropriate.
+5. Open the actual game in a browser.
+6. Inspect the world at multiple camera distances.
+7. Test each graphics preset.
+8. Test desktop and mobile landscape layouts.
+9. Check touch controls and camera gestures.
+10. Check fullscreen behavior.
+11. Inspect console errors and warnings.
+12. Check memory and GPU resource cleanup.
+13. Verify that existing save data still loads.
+14. Verify that graphics settings do not alter simulation behavior.
+
+If browser screenshots or visual comparisons are available, capture before-and-after images at equivalent camera positions and graphics settings.
+
+Do not claim physical Android testing unless it was actually performed.
+
+## 15. COMPLETION REPORT
+
+When finished, provide a detailed report identifying:
+
+- What was visually upgraded.
+- Which terrain systems changed.
+- Which vegetation and geological assets were added.
+- Which materials and shaders were added or improved.
+- Which creature models and animations were upgraded.
+- Which Homie foundations were implemented.
+- What lighting improvements were made.
+- How graphics settings now differ.
+- What Android optimizations were performed.
+- Which files and systems changed.
+- Build and test results.
+- Actual browser visual testing results.
+- Known limitations.
+- Features that remain incomplete.
+- Recommended next operation.
+
+Clearly separate fully implemented features from partial implementations and future architecture.
+
+# FINAL DIRECTIVE
+
+Transform Microverse from a basic-looking prototype into a premium stylized-realism living-world experience.
+
+We are not building a generic low-poly planet viewer.
+
+We are building a universe filled with beautiful environments, extraordinary organisms, unique materials, evolving ecosystems, intelligent inhabitants, and eventually entire civilizations.
+
+The world must be visually rewarding at every level of exploration.
+
+Quality over superficial quantity. Real improvements over placeholders. Premium visuals with intelligent mobile optimization.
+
+Inspect the existing project, plan the implementation, and execute the strongest complete visual upgrade possible without breaking the working game.

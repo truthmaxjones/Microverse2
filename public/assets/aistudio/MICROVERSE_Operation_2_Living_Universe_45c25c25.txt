@@ -1,0 +1,866 @@
+# MICROVERSE: LIVING WORLDS
+# OPERATION 2 — LIVING UNIVERSE
+## MAX SIMULATION FOUNDATION & AUTONOMOUS CIVILIZATION SYSTEMS
+
+**Development Environment:** Google AI Studio
+**Model/Thinking Configuration:** MAX
+**Project:** Existing MICROVERSE: LIVING WORLDS project
+**Package ID:** `com.microverse.livingworlds`
+**Target:** Android-first, landscape-oriented, scalable mobile game
+**Development Strategy:** Evolve the existing project. Do not rebuild it.
+
+---
+
+# THE MISSION
+
+Operation Genesis successfully established the procedural planetary foundation of MICROVERSE.
+
+Now we begin transforming Genesis from a beautiful, explorable planet into a genuinely living world.
+
+Our vision is much bigger than a conventional planet simulator. MICROVERSE is intended to become an interconnected universe containing autonomous life, evolving ecosystems, intelligent individuals, scientific discoveries, technological advancement, civilizations, realistic economies, and eventually interplanetary exploration.
+
+The player should not simply unlock predetermined content. The player should discover life, influence individuals, encourage cooperation, and witness inhabitants independently discover, learn, invent, build, trade, and develop their own futures.
+
+Every player's universe should be capable of developing its own unique history.
+
+**Core philosophy: Knowledge is discovered individually, shared socially, combined collectively, and applied autonomously.**
+
+Build the foundational systems that make this possible.
+
+# PHASE 0 — PROTECT AND INSPECT THE EXISTING PROJECT
+
+Before changing anything:
+
+1. Inspect the complete existing codebase and architecture.
+2. Review all existing systems, interfaces, components, shaders, assets, tests, and persistence logic.
+3. Understand the current Three.js rendering architecture and React UI.
+4. Identify the existing `src/future/lifeArchitecture.ts` interfaces.
+5. Identify how procedural planet generation, biome data, habitability, discovery IDs, graphics profiles, and saves currently work.
+6. Preserve all working features from Operation Genesis.
+
+Existing verified functionality includes:
+
+- Procedural 3D Genesis planet.
+- Deterministic planet generation.
+- Terrain displacement, oceans, atmosphere, clouds, lighting, and day/night cycle.
+- Planet rotation, camera controls, and discovery scanning.
+- Eight persistent discoverable landmarks.
+- Discovery Journal with search, filtering, Locate, and Track.
+- Twelve-world universe overview.
+- Four graphics presets.
+- Web Audio sound system.
+- Versioned saves, backups, JSON export/import, and recovery.
+- Landscape mobile interface.
+- Existing TypeScript architecture and automated tests.
+
+Do not remove or regress these systems.
+
+Do not replace functioning components with placeholders.
+
+Do not rewrite the rendering architecture unnecessarily.
+
+Extend existing interfaces carefully and migrate save data safely.
+
+# PHASE 1 — LIVING PLANETARY SURFACE
+
+Transform Genesis into an explorable living environment.
+
+Implement:
+
+- Procedural regional vegetation.
+- InstancedMesh-based forests and plant populations.
+- Grass, shrubs, trees, flowers, fungi, and unusual alien flora.
+- Mineral deposits, rock formations, cliffs, caves, and geological structures.
+- Region-specific vegetation and environmental details.
+- Freshwater bodies, rivers, ponds, and wetlands where appropriate.
+- Hydrothermal vents and unusual geological features.
+- Biome-specific visual identities.
+- Environmental transitions between neighboring biomes.
+
+Vegetation must be influenced by environmental suitability, including moisture, temperature, elevation, sunlight, soil conditions, and available nutrients.
+
+Avoid making every region look identical.
+
+Use procedural generation and deterministic seeds so the same planet and saved conditions recreate the same underlying world.
+
+# PHASE 2 — DYNAMIC ENVIRONMENTAL SIMULATION
+
+Create the initial planetary environmental simulation.
+
+Implement:
+
+- Rainfall.
+- Storm systems.
+- Cloud movement and weather cells.
+- Temperature variation.
+- Moisture distribution.
+- Wind conditions.
+- Day/night environmental changes.
+- Regional weather differences.
+- Basic seasonal progression.
+- Environmental effects on plants and organisms.
+
+Weather should influence the world rather than simply act as a visual effect.
+
+For example:
+
+- Rain increases moisture and can improve plant growth.
+- Drought reduces available water and food.
+- Extreme temperatures affect habitat suitability.
+- Storms can damage vegetation and create temporary environmental changes.
+
+Weather and environmental state should persist through saves.
+
+Build a foundation for long-term environmental evolution.
+
+# PHASE 3 — PROCEDURAL WILDLING BIOLOGY
+
+Begin implementing the actual Wildling system.
+
+Wildlings are autonomous living organisms with individual identities, physical characteristics, needs, behaviors, and biological traits.
+
+They are not decorative objects.
+
+Create a reusable procedural creature architecture supporting different biological body families.
+
+Initial body-family architecture should support:
+
+- Mammalian.
+- Reptilian.
+- Avian.
+- Insectoid.
+- Amphibious.
+- Aquatic.
+- Serpentine.
+- Crustacean.
+- Fungal.
+- Botanical.
+- Crystalline.
+- Aerial or floating.
+- Underground or burrowing.
+- Multi-limbed.
+- Colonial or swarm-based.
+- Exotic biological forms.
+
+Do not attempt to generate every family immediately. Build a reusable architecture and implement a polished first Wildling species as a functional prototype.
+
+Use the Forest Stalker as the initial species concept.
+
+### Forest Stalker prototype
+
+Appearance:
+
+- Medium-sized mammalian creature.
+- Athletic, functional anatomy.
+- Emerald, charcoal, silver, and optional golden coloration.
+- Detailed fur.
+- Expressive eyes.
+- Functional legs, paws, tail, and retractable claws.
+- Individual anatomical variation.
+
+Biological traits:
+
+- Tracking.
+- Strong sense of smell.
+- Night vision.
+- Hunting instincts.
+- Social recognition.
+- Environmental awareness.
+
+Behavior:
+
+- Explore its habitat.
+- Seek food and water.
+- Rest and sleep.
+- Avoid danger.
+- Respond to temperature and weather.
+- React to other organisms.
+- Investigate unfamiliar objects.
+- Display individual personality.
+- Develop familiarity with trusted Homies and the player.
+
+Wildlings must have persistent individual identities.
+
+### Individual genetic variation
+
+Create a procedural genetics foundation that can eventually influence:
+
+- Height and body size.
+- Weight and proportions.
+- Muscle distribution.
+- Body shape.
+- Fur, feathers, scales, and other coverings.
+- Coloration and markings.
+- Horns, claws, tails, wings, and other anatomy.
+- Sensory capabilities.
+- Defensive features.
+- Physical performance.
+- Behavioral tendencies.
+
+Variation must affect actual geometry and anatomy where appropriate, not merely recolor a shared model.
+
+Use deterministic genetic seeds and compact genetic records.
+
+Do not store enormous independent mesh files for every individual.
+
+Generate and cache appearance from genetic instructions.
+
+# PHASE 4 — WILDLING AUTONOMY AND ECOSYSTEM FOUNDATIONS
+
+Build a reusable simulation architecture for autonomous life.
+
+Wildlings should have:
+
+- Individual needs.
+- Energy and hunger.
+- Hydration.
+- Rest and recovery.
+- Health.
+- Personality.
+- Environmental preferences.
+- Social relationships where appropriate.
+- Basic learning and memory.
+- Individual goals and priorities.
+- Reactions to environmental conditions.
+
+Build foundational ecological interactions:
+
+- Food availability.
+- Plant consumption.
+- Predator-prey relationships where appropriate.
+- Competition for resources.
+- Habitat suitability.
+- Population limits.
+- Migration foundations.
+- Reproduction architecture.
+- Ecosystem balance.
+
+Do not make every Wildling a predator, worker, or combat creature.
+
+Different species must have biologically appropriate behaviors.
+
+Some should be peaceful, some solitary, some social, and some territorial.
+
+Combat is optional. Support non-lethal competitions, recovery, rest, and creature welfare.
+
+The ecosystem should eventually support autonomous population growth, natural selection, biodiversity, extinction risks, and ecological recovery.
+
+# PHASE 5 — PLAYER INFLUENCE AND RELATIONSHIPS
+
+The player should be able to interact meaningfully with living organisms.
+
+Create foundations for:
+
+- Discovering and scanning Wildlings.
+- Identifying unknown species.
+- Observing behavior.
+- Tracking individual organisms.
+- Rescue and protection.
+- Feeding and bonding.
+- Encouraging exploration and learning.
+- Establishing safe habitats.
+- Providing useful tools and resources.
+- Influencing environmental and community development.
+
+Player influence should create opportunities rather than replace autonomy.
+
+Wildlings should react according to their intelligence, instincts, personalities, trust, and biological capabilities.
+
+Not every creature should automatically trust the player.
+
+Build an extensible relationship system for future Homies and Wildlings.
+
+# PHASE 6 — AUTONOMOUS HOMIES AND COMMUNITY FOUNDATIONS
+
+Introduce the initial Homie simulation architecture.
+
+Homies are intelligent humanoid inhabitants capable of independent decisions, learning, cooperation, and technological advancement.
+
+They must not simply stand around waiting for player instructions.
+
+Build foundations for:
+
+- Individual identities.
+- Personalities.
+- Needs and schedules.
+- Skills and professions.
+- Memories.
+- Relationships.
+- Goals and ambitions.
+- Work responsibilities.
+- Learning and education.
+- Collaboration.
+- Resource usage.
+- Community participation.
+
+Create a small functional prototype community with several distinct Homies.
+
+Use varied personalities and expertise so they can demonstrate collaboration.
+
+Potential specialties include:
+
+- Naturalist.
+- Engineer.
+- Farmer.
+- Medic.
+- Scientist.
+- Explorer.
+
+These are initial role concepts, not permanent limitations.
+
+Homies should be capable of learning new skills and changing professions over time.
+
+Create autonomous daily routines, including working, eating, resting, researching, socializing, and responding to environmental conditions.
+
+Build a foundation for families, generations, aging, mentorship, education, and knowledge inheritance.
+
+Do not assume every Homie has identical abilities or ambitions.
+
+# PHASE 7 — COLLECTIVE KNOWLEDGE AND AUTONOMOUS DISCOVERY
+
+This is one of the most important systems in MICROVERSE.
+
+Implement the foundation for individual discovery and collective intelligence.
+
+Knowledge should exist at multiple levels:
+
+1. Individual knowledge.
+2. Shared knowledge.
+3. Community knowledge.
+4. Civilization knowledge.
+5. Eventually, interplanetary knowledge.
+
+An individual should be able to discover something without immediately giving that knowledge to everyone else.
+
+Knowledge can spread through:
+
+- Conversation.
+- Teaching.
+- Apprenticeships.
+- Research documents.
+- Libraries.
+- Demonstrations.
+- Collaborative projects.
+- Educational institutions.
+- Trade and cultural exchange.
+
+### Example of emergent discovery
+
+Homie A discovers an unusual mineral with strong heat-retention properties.
+
+Homie B independently develops a mechanical method for converting heat into movement.
+
+Homie C studies an organic material produced by a Wildling and discovers its insulating properties.
+
+The three individuals share their knowledge, collaborate, conduct experiments, and develop a new energy-storage device.
+
+None of them had the complete solution independently.
+
+Their combined knowledge creates something new.
+
+Build a system that supports this kind of discovery chain.
+
+### Discovery records
+
+Every important discovery should record:
+
+- Original discoverer.
+- Contributing individuals.
+- Date and location.
+- Research discipline.
+- Materials and resources involved.
+- Experiments.
+- Failed attempts.
+- Successful results.
+- Applications.
+- Subsequent improvements.
+
+Create a persistent knowledge database and a foundation for a visual Living Knowledge Network.
+
+# PHASE 8 — MATERIAL SCIENCE AND ENGINEERING
+
+Build material science and engineering as real interconnected systems, not merely technology unlock menus.
+
+### Material science
+
+Support material properties including:
+
+- Strength.
+- Hardness.
+- Density.
+- Flexibility.
+- Conductivity.
+- Thermal resistance.
+- Corrosion resistance.
+- Durability.
+- Biocompatibility.
+- Processing requirements.
+- Availability and scarcity.
+
+Support material families including:
+
+- Metals.
+- Alloys.
+- Minerals.
+- Crystals.
+- Ceramics.
+- Glass.
+- Polymers.
+- Fibers.
+- Composites.
+- Biological materials.
+- Unusual fictional materials.
+
+Materials must have useful properties and practical applications.
+
+### Engineering
+
+Build foundations for:
+
+- Mechanical engineering.
+- Structural engineering.
+- Electrical systems.
+- Energy storage.
+- Engines.
+- Manufacturing.
+- Robotics.
+- Agricultural machinery.
+- Medical equipment.
+- Transportation.
+- Automation.
+- Computing.
+
+An invention should depend on knowledge, resources, engineering capabilities, and manufacturing requirements.
+
+### Procedural inventions
+
+Use a hybrid technology model:
+
+- Recognizable foundational technologies.
+- Procedural improvements.
+- New inventions generated from discoveries and combinations.
+- Unexpected applications of existing materials.
+- Different solutions to the same problem.
+- Civilization-specific technological development.
+
+Do not hardcode every possible invention.
+
+The simulation should be capable of combining existing principles and materials into new functional technologies.
+
+An invention must have a description of what it does, its required materials, production method, capabilities, limitations, and practical uses.
+
+# PHASE 9 — AUTONOMOUS RESEARCH ORGANIZATIONS
+
+Create the foundation for organizations that emerge from civilization development.
+
+Examples:
+
+- Research institutions.
+- Universities.
+- Engineering companies.
+- Manufacturing businesses.
+- Medical organizations.
+- Exploration teams.
+- Scientific societies.
+- Trade guilds.
+- Independent inventor workshops.
+
+Organizations should eventually be capable of forming, growing, competing, collaborating, merging, and failing.
+
+They should have goals, resources, members, expertise, and responsibilities.
+
+Homies should be able to establish organizations when they recognize a shared need or opportunity.
+
+The player can encourage their development, provide resources, influence priorities, or allow them to operate independently.
+
+# PHASE 10 — CIVILIZATION AND ECONOMIC FOUNDATION
+
+Begin the transition from individual Homies and small communities into functioning civilizations.
+
+Civilizations should develop through actual social, economic, and technological needs.
+
+Build foundations for:
+
+- Settlements.
+- Housing.
+- Food production.
+- Agriculture.
+- Storage.
+- Markets.
+- Workshops.
+- Research facilities.
+- Education.
+- Healthcare.
+- Infrastructure.
+- Community leadership.
+- Public services.
+- Shared construction projects.
+
+### Autonomous civilization control
+
+Support four player interaction modes:
+
+1. Observer: Watch civilizations develop independently.
+2. Guidance: Set priorities and influence development.
+3. Direct management: Control budgets, policies, construction, research, and leadership.
+4. Autonomous operation: Allow communities to continue managing themselves according to established priorities.
+
+Switching between these modes must not break autonomous simulation.
+
+### Economy and money
+
+Build a dynamic economic foundation based on realistic supply and demand.
+
+Resource and technology values must respond to:
+
+- Supply.
+- Demand.
+- Production.
+- Consumption.
+- Scarcity.
+- Quality.
+- Transportation costs.
+- Manufacturing costs.
+- Technology.
+- Competition.
+- Market access.
+- Trade agreements.
+
+Do not assign arbitrary permanent prices to every item.
+
+Markets should evolve as communities produce, consume, exchange, and discover resources.
+
+### Monetary progression
+
+Support an evolutionary foundation for:
+
+- Barter.
+- Commodity exchange.
+- Standardized currencies.
+- Coins.
+- Banking.
+- Wages.
+- Salaries.
+- Savings.
+- Contracts.
+- Business ownership.
+- Credit.
+- Investments.
+- Taxes.
+- Digital currency.
+
+Different civilizations should eventually develop independent monetary systems.
+
+Currency values and exchange rates should reflect economic conditions and confidence.
+
+Inflation should be possible when monetary expansion exceeds the underlying economic capacity.
+
+### Food and health
+
+Economic and civilization systems must connect to actual living standards.
+
+Support foundations for:
+
+- Food production.
+- Nutrition.
+- Cooking.
+- Food storage.
+- Water availability.
+- Sanitation.
+- Healthcare.
+- Medicine.
+- Injuries and illness.
+- Medical facilities.
+- Housing.
+- Education.
+- Employment.
+- Environmental quality.
+
+A wealthy civilization should not automatically be healthy or prosperous in every meaningful sense.
+
+# PHASE 11 — PLANETARY EXPLORATION AND INTERPLANETARY FUTURE
+
+Extend the existing universe architecture to support future space exploration.
+
+Do not attempt to fully build all twelve planets or a complete space game in this operation.
+
+Build the underlying data and progression architecture.
+
+The future technological pathway should support:
+
+1. Astronomical observation.
+2. Discovery of distant planets.
+3. Planetary analysis.
+4. Unmanned probes.
+5. Autonomous robotics.
+6. Communications and navigation.
+7. Propulsion systems.
+8. Life-support systems.
+9. Manned expeditions.
+10. Research outposts.
+11. Resource extraction.
+12. Permanent settlements.
+13. Interplanetary trade.
+14. Diplomacy and alliances.
+
+Spaceflight must depend on genuine technological advancement, material science, engineering, resources, and economic capacity.
+
+### Independent planetary worlds
+
+Each planet should eventually have its own:
+
+- Geology.
+- Atmosphere.
+- Gravity.
+- Climate.
+- Resources.
+- Ecosystems.
+- Wildling species.
+- Environmental hazards.
+- Potential civilizations.
+- Historical development.
+
+Not every planet should be empty.
+
+Some may have primitive life, complex ecosystems, or intelligent societies that developed independently.
+
+### Interplanetary relationships
+
+Create extensible architecture for:
+
+- First contact.
+- Diplomacy.
+- Trade.
+- Currency exchange.
+- Scientific partnerships.
+- Technology sharing.
+- Cultural exchange.
+- Competition.
+- Alliances.
+- Conflicts.
+- Defensive cooperation.
+- Independent civilizations.
+
+Other civilizations must retain autonomy.
+
+They can accept or refuse assistance, negotiate, pursue their own interests, form alliances with others, and discover the player's civilization independently.
+
+Eventually, civilizations may form interplanetary federations, scientific institutions, trade unions, or shared currencies without losing their identities.
+
+# PHASE 12 — UNIQUE PLAYER UNIVERSES AND EMERGENT HISTORY
+
+The universe must develop differently for each player.
+
+Use a combination of:
+
+- Deterministic world seeds.
+- Procedural generation.
+- Individual personalities.
+- Environmental conditions.
+- Autonomous decisions.
+- Resource availability.
+- Discovery history.
+- Social relationships.
+- Technological progress.
+- Economic changes.
+- Player interventions.
+
+Important events should create persistent history.
+
+Examples:
+
+- A Homie discovers a new material.
+- A Wildling develops a rare inherited trait.
+- A settlement establishes its first marketplace.
+- A researcher creates a new invention.
+- A civilization experiences a food shortage.
+- A new organization forms.
+- A probe discovers a distant world.
+- Two civilizations establish trade.
+- A major scientific breakthrough changes an entire society.
+
+The player should be able to review important historical developments.
+
+Build foundations for a persistent World Chronicle.
+
+The player should be able to inspect who discovered something, who contributed, what happened, and how it changed the world.
+
+# PHASE 13 — MAX SIMULATION ARCHITECTURE AND MOBILE PERFORMANCE
+
+This project is ambitious. The architecture must support depth without requiring every individual to run a full simulation every frame.
+
+Use layered simulation:
+
+**Tier 1 — Nearby individuals**
+
+Full 3D models, animation, movement, behavior, relationships, and detailed interactions.
+
+**Tier 2 — Visible distant populations**
+
+Simplified rendering and reduced behavioral update frequency.
+
+**Tier 3 — Distant communities**
+
+Lightweight simulation of populations, resources, jobs, production, consumption, relationships, and technological progress.
+
+**Tier 4 — Distant planets and offline progression**
+
+Statistical simulation of environmental changes, populations, economies, and major events.
+
+Implement:
+
+- Simulation scheduling.
+- Time-step management.
+- Population LOD.
+- Instanced rendering.
+- Model and material caching.
+- Deterministic procedural generation.
+- Compact persistent records.
+- Efficient spatial queries.
+- Controlled memory allocation.
+- GPU resource cleanup.
+- Background work scheduling where supported.
+- Save batching and recovery.
+- Adaptive simulation detail.
+
+### Mobile performance priorities
+
+The primary baseline is Medium graphics on Android.
+
+Maintain:
+
+- Low.
+- Medium.
+- High.
+- Ultra.
+
+Graphics settings should scale visual quality independently from simulation integrity wherever practical.
+
+The simulation must not silently become less believable just because a player uses a lower graphics setting.
+
+Do not require the entire planet to be simulated in full 3D at all times.
+
+Do not create uncontrolled numbers of objects, entities, meshes, or update loops.
+
+Use sensible population limits and scalable simulation abstractions.
+
+Preserve compatibility with future Capacitor and Google Play packaging.
+
+# PHASE 14 — PLAYER INTERFACE AND OBSERVABILITY
+
+The player must be able to understand what is happening in the world.
+
+Create an extensible interface for:
+
+- Individual Wildling inspection.
+- Individual Homie inspection.
+- Personality and needs.
+- Biological traits.
+- Skills and professions.
+- Current activities.
+- Relationships.
+- Discoveries.
+- Research.
+- Community development.
+- Resource availability.
+- Production and consumption.
+- Market prices.
+- Environmental conditions.
+- Historical events.
+
+The player should be able to follow an individual and see what they are doing.
+
+For example:
+
+"Homie Orin is studying an unfamiliar mineral."
+
+"Kaelen has discovered a new Wildling behavior."
+
+"Brannik is testing a new structural material."
+
+"Two researchers have combined their findings to create a new prototype."
+
+Show the cause and effect of important developments.
+
+Avoid filling the screen with unnecessary statistics.
+
+Build an interface that allows deeper inspection when requested.
+
+# PHASE 15 — QUALITY ASSURANCE AND COMPLETION
+
+After implementation:
+
+1. Run TypeScript validation.
+2. Run the production build.
+3. Run all existing tests.
+4. Add tests for new systems.
+5. Verify deterministic generation.
+6. Verify save/load and migration compatibility.
+7. Verify that Genesis still renders correctly.
+8. Verify existing discovery functionality.
+9. Verify graphics presets.
+10. Verify audio and settings.
+11. Verify responsive desktop and mobile landscape layouts.
+12. Check for memory leaks, runaway update loops, and excessive object creation.
+13. Check console output for errors and warnings.
+14. Verify that the new systems interact with one another rather than operating as disconnected demonstrations.
+
+If browser testing is available, run the application and inspect the actual result.
+
+If physical Android hardware is unavailable, explicitly report that physical device testing remains outstanding. Do not claim it was tested.
+
+# IMPLEMENTATION RULES
+
+- Inspect before modifying.
+- Evolve the existing project rather than rebuilding it.
+- Preserve working features and architecture.
+- Use real functional systems, not decorative placeholders.
+- Do not create fake buttons or nonfunctional menus.
+- Do not claim a feature is complete when only an interface or data contract exists.
+- Keep systems modular and reusable.
+- Maintain deterministic behavior where appropriate.
+- Maintain save compatibility and create safe migrations.
+- Do not introduce monetization that disrupts the simulation.
+- Do not paywall essential simulation mechanics.
+- Do not make the game pay-to-win.
+- Do not sacrifice mobile performance for unnecessary visual effects.
+- Do not silently remove features to make the build pass.
+- If a major system cannot be completed safely in this operation, implement its genuine foundation, document exactly what works, and identify the next development milestone.
+
+# FINAL COMPLETION REPORT REQUIRED
+
+When finished, provide a detailed report containing:
+
+1. Features actually implemented.
+2. Features partially implemented.
+3. Features architected but not yet functional.
+4. New and modified project files.
+5. Important architecture decisions.
+6. Build results.
+7. Unit test results.
+8. Browser verification results.
+9. Visual improvements.
+10. Mobile performance observations.
+11. Save and migration compatibility.
+12. Known limitations.
+13. Recommended next operation.
+
+Include screenshots of important working features if the environment supports them.
+
+Be precise about what has actually been built.
+
+# FINAL DIRECTIVE
+
+We are not building a conventional city builder, creature collector, or planet viewer.
+
+We are building MICROVERSE: LIVING WORLDS.
+
+A universe where life evolves, individuals learn, knowledge spreads, discoveries combine, materials become technologies, communities become civilizations, economies emerge, and civilizations eventually reach beyond their home planets.
+
+The player is an explorer, creator, observer, mentor, and potential guiding influence.
+
+The inhabitants are the ones who live, learn, work, discover, cooperate, and build their future.
+
+**Make the world feel alive. Make its systems interconnected. Make its discoveries meaningful. Make every player's universe capable of telling a different story.**
+
+Build the strongest stable foundation possible while preserving everything accomplished in Operation Genesis.
