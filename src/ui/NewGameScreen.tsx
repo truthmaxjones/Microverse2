@@ -1,14 +1,22 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Rocket, Sparkles } from 'lucide-react';
+import { ArrowLeft, Rocket, Sparkles, MapPin } from 'lucide-react';
+import { DEFAULT_GENESIS_PARAMS, ProceduralPlanetGenerator } from '../procedural/planetGenerator';
+import { generateStartingRegionCandidates } from '../procedural/startingRegions';
 
 interface NewGameScreenProps {
-  onStart: (name: string, seed: string) => void;
+  onStart: (name: string, seed: string, startingCoords: { lat: number; lon: number }) => void;
   onBack: () => void;
 }
 
 export const NewGameScreen: React.FC<NewGameScreenProps> = ({ onStart, onBack }) => {
   const [name, setName] = useState('Genesis');
   const [seed, setSeed] = useState(() => `MICROVERSE-${Math.random().toString(36).slice(2, 8).toUpperCase()}`);
+  const candidates = React.useMemo(() => {
+    const params = { ...DEFAULT_GENESIS_PARAMS, name, seed: seed.trim() || DEFAULT_GENESIS_PARAMS.seed };
+    return generateStartingRegionCandidates(new ProceduralPlanetGenerator(params), 6);
+  }, [name, seed]);
+  const [regionId, setRegionId] = useState('');
+  const selectedRegion = candidates.find((region) => region.id === regionId) ?? candidates[0];
 
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-[#040813]/95 text-white safe-pad-top safe-pad-bottom safe-pad-x">
@@ -31,9 +39,10 @@ export const NewGameScreen: React.FC<NewGameScreenProps> = ({ onStart, onBack })
           <div className="grid gap-3 border-t border-slate-700 pt-5 sm:grid-cols-2">
             <div className="rounded-lg bg-slate-900/80 p-4"><p className="text-xs tracking-wider text-slate-400">STARTING WORLD</p><p className="mt-1 font-semibold">Temperate Genesis</p><p className="mt-1 text-sm text-slate-400">Balanced land, oceans, climate, and freshwater potential.</p></div>
             <div className="rounded-lg bg-slate-900/80 p-4"><p className="text-xs tracking-wider text-slate-400">FOUNDING CREW</p><p className="mt-1 font-semibold">6 Homies · 3 male / 3 female</p><p className="mt-1 text-sm text-slate-400">Procedurally initialized by Microverse.</p></div>
+            <div className="rounded-lg bg-slate-900/80 p-4 sm:col-span-2"><p className="flex items-center gap-2 text-xs tracking-wider text-slate-400"><MapPin className="h-4 w-4" /> CHOOSE LANDING REGION</p><select value={selectedRegion?.id ?? ''} onChange={(e) => setRegionId(e.target.value)} className="mt-2 min-h-[48px] w-full rounded-lg border border-slate-600 bg-[#050c18] px-3 text-white">{candidates.map((region) => <option key={region.id} value={region.id}>{region.label} · {region.habitabilityIndex}% habitability · {region.temperatureC.toFixed(1)}°C</option>)}</select><p className="mt-2 text-sm text-slate-400">Microverse evaluates the generated terrain and offers seed-specific temperate land sites. {selectedRegion ? `Selected: ${Math.abs(selectedRegion.coords.lat).toFixed(1)}°${selectedRegion.coords.lat >= 0 ? 'N' : 'S'}, ${Math.abs(selectedRegion.coords.lon).toFixed(1)}°${selectedRegion.coords.lon >= 0 ? 'E' : 'W'}.` : 'No suitable land candidate was found for this seed.'}</p></div>
             <div className="rounded-lg bg-slate-900/80 p-4 sm:col-span-2"><p className="text-xs tracking-wider text-slate-400">ARRIVAL METHOD</p><p className="mt-1 font-semibold">Transport landing</p><p className="mt-1 text-sm text-slate-400">The founders’ landing craft remains at the site as their first shared shelter and source of materials.</p></div>
           </div>
-          <button type="button" disabled={!name.trim() || !seed.trim()} onClick={() => onStart(name.trim(), seed.trim())} className="mt-2 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-sky-300 px-6 text-base font-bold text-slate-950 transition hover:bg-sky-200 disabled:cursor-not-allowed disabled:opacity-40"><Sparkles className="h-5 w-5" /> Generate World & Begin</button>
+          <button type="button" disabled={!name.trim() || !seed.trim() || !selectedRegion} onClick={() => selectedRegion && onStart(name.trim(), seed.trim(), selectedRegion.coords)} className="mt-2 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-sky-300 px-6 text-base font-bold text-slate-950 transition hover:bg-sky-200 disabled:cursor-not-allowed disabled:opacity-40"><Sparkles className="h-5 w-5" /> Generate World & Begin</button>
         </div>
         <p className="mt-5 text-xs text-slate-500">Creating a new game replaces the active local save on this device. Existing exported backups are not modified.</p>
       </div>
