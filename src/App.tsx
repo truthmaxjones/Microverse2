@@ -413,8 +413,8 @@ export default function App() {
     setScreen('new_game');
   }, []);
 
-  const startNewGame = useCallback((name: string, seed: string) => {
-    const next = createInitialSaveData({ name, seed, archetype: 'temperate_genesis' }, saveDataRef.current.graphicsPreset);
+  const startNewGame = useCallback((name: string, seed: string, startingCoords: GeoCoordinates) => {
+    const next = createInitialSaveData({ name, seed, archetype: 'temperate_genesis' }, saveDataRef.current.graphicsPreset, startingCoords);
     persistState(next);
     setSelectedRegion(null);
     setRecentDiscovery(null);
