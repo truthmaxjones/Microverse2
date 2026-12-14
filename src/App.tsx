@@ -52,6 +52,7 @@ import {
   type ViewportDiagnostics,
 } from './engine/PlanetViewport';
 import { TitleScreen } from './ui/TitleScreen';
+import { NewGameScreen } from './ui/NewGameScreen';
 import { UniverseOverview } from './ui/UniverseOverview';
 import { ExplorationHUD } from './ui/ExplorationHUD';
 import { DiscoveryJournal } from './ui/DiscoveryJournal';
@@ -406,6 +407,23 @@ export default function App() {
     envState.showAtmosphere,
     envState.showMarkers,
   ]);
+
+  const openNewGame = useCallback(() => {
+    audioManager.playUiTap(1.08);
+    setScreen('new_game');
+  }, []);
+
+  const startNewGame = useCallback((name: string, seed: string) => {
+    const next = createInitialSaveData({ name, seed, archetype: 'temperate_genesis' }, saveDataRef.current.graphicsPreset);
+    persistState(next);
+    setSelectedRegion(null);
+    setRecentDiscovery(null);
+    setLivingDrawerOpen(false);
+    setScreen('explore');
+    audioManager.startOrbitalAmbience();
+    audioManager.playUiTap(1.12);
+    if (window.innerWidth <= 1024 || 'ontouchstart' in window) void requestFullscreenLandscape();
+  }, [persistState]);
 
   const enterGenesis = useCallback(() => {
     audioManager.startOrbitalAmbience();
@@ -1003,12 +1021,20 @@ export default function App() {
           seed={saveData.genesisParams.seed}
           isFullscreen={displayState.isFullscreen}
           onEnterUniverse={enterUniverse}
+          onNewGame={openNewGame}
           onEnterGenesis={enterGenesis}
           onToggleFullscreen={handleToggleFullscreen}
           onOpenSettings={() => {
             audioManager.playUiTap();
             setSettingsOpen(true);
           }}
+        />
+      )}
+
+      {screen === 'new_game' && (
+        <NewGameScreen
+          onStart={startNewGame}
+          onBack={() => setScreen('title')}
         />
       )}
 
