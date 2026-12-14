@@ -166,6 +166,7 @@ export class PlanetViewport {
   private cachedReticleOuter: THREE.Object3D | null = null;
   private livingArtifacts: LivingWorldBuildArtifacts | null = null;
   private livingState: LivingUniverseState | null = null;
+  private foundingTransportGroup: THREE.Group | null = null;
   private starFieldGroup: THREE.Group | null = null;
   private starDisposables: Array<{ dispose: () => void }> = [];
   private envRenderTarget: THREE.WebGLRenderTarget | null = null;
@@ -463,6 +464,8 @@ export class PlanetViewport {
     if (seedChanged || needsInitialBuild) {
       this.hydratedSculptSignature = sculptSig;
       this.rebuildLivingLayer();
+    } else {
+      this.syncFoundingTransport();
     }
   }
 
@@ -889,6 +892,7 @@ export class PlanetViewport {
     built.weatherGroup.visible = this.envState.showClouds;
     this.planetArtifacts.rootGroup.add(built.rootGroup);
     this.livingArtifacts = built;
+    this.syncFoundingTransport();
     syncLivingWorldActors(
       built,
       this.generator,
@@ -901,11 +905,80 @@ export class PlanetViewport {
     );
   }
 
+  /** Adds the founders' landing craft as a persistent, visible world object. */
+  private syncFoundingTransport(): void {
+    const arrival = this.livingState?.foundingArrival;
+    const root = this.planetArtifacts?.rootGroup;
+    if (!arrival || !root) {
+      if (this.foundingTransportGroup?.parent) this.foundingTransportGroup.parent.remove(this.foundingTransportGroup);
+      this.foundingTransportGroup = null;
+      return;
+    }
+    const signature = `${arrival.coords.lat.toFixed(3)}:${arrival.coords.lon.toFixed(3)}:${arrival.vehicleName}`;
+    if (this.foundingTransportGroup?.userData.signature === signature && this.foundingTransportGroup.parent === root) return;
+    if (this.foundingTransportGroup) {
+      this.foundingTransportGroup.parent?.remove(this.foundingTransportGroup);
+      this.foundingTransportGroup.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => material.dispose());
+        }
+      });
+    }
+
+    const group = new THREE.Group();
+    group.name = 'founders-landing-craft';
+    group.userData.signature = signature;
+    group.userData.entityType = 'transport_vehicle';
+    const hull = new THREE.MeshStandardMaterial({ color: '#536779', metalness: 0.82, roughness: 0.28 });
+    const pale = new THREE.MeshStandardMaterial({ color: '#b8cbd4', metalness: 0.72, roughness: 0.24 });
+    const dark = new THREE.MeshStandardMaterial({ color: '#172b3b', metalness: 0.68, roughness: 0.34 });
+    const glow = new THREE.MeshStandardMaterial({ color: '#55d9ff', emissive: '#168bc4', emissiveIntensity: 1.8, metalness: 0.25, roughness: 0.2 });
+    const addMesh = (geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number], scale?: [number, number, number]) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(...position);
+      if (scale) mesh.scale.set(...scale);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      return mesh;
+    };
+
+    // Compact reusable shuttle silhouette: armored fuselage, swept wings, engine nacelles and landing gear.
+    addMesh(new THREE.SphereGeometry(1, 18, 12), hull, [0, 0.035, 0], [0.047, 0.036, 0.17]);
+    const nose = addMesh(new THREE.ConeGeometry(0.043, 0.105, 12), pale, [0, 0.035, 0.132]);
+    nose.rotation.x = Math.PI / 2;
+    addMesh(new THREE.BoxGeometry(0.31, 0.012, 0.085), pale, [0, 0.012, -0.012]);
+    addMesh(new THREE.BoxGeometry(0.105, 0.012, 0.07), hull, [0, 0.012, -0.135]);
+    for (const side of [-1, 1]) {
+      addMesh(new THREE.CylinderGeometry(0.023, 0.026, 0.115, 10), dark, [side * 0.075, 0.018, -0.065], [1, 1, 1]).rotation.x = Math.PI / 2;
+      addMesh(new THREE.SphereGeometry(0.012, 8, 6), glow, [side * 0.075, 0.018, -0.125]);
+      const leg = addMesh(new THREE.CylinderGeometry(0.004, 0.004, 0.055, 6), dark, [side * 0.035, -0.025, 0.045]);
+      leg.rotation.z = side * -0.22;
+      addMesh(new THREE.SphereGeometry(0.012, 8, 6), dark, [side * 0.035, -0.052, 0.045]);
+    }
+    addMesh(new THREE.SphereGeometry(1, 12, 8), glow, [0, 0.044, 0.012], [0.026, 0.014, 0.032]);
+    const direction = latLonToDirection(arrival.coords.lat, arrival.coords.lon);
+    const sample = this.generator.sampleDirection(direction[0], direction[1], direction[2]);
+    const baseRadius = computeOblateBaseRadius(sample.ny, this.generator.params, this.generator.getPhysicsProfile().flattening);
+    const terrainOffset = sample.isLand ? computeTerrainRadialOffset(sample, this.generator.params) : 0.004;
+    const up = new THREE.Vector3(direction[0], direction[1], direction[2]).normalize();
+    group.position.copy(up).multiplyScalar(baseRadius + terrainOffset + 0.018);
+    group.quaternion.setFromUnitVectors(_up, up);
+    group.rotateY(0.65);
+    group.scale.setScalar(1.0);
+    root.add(group);
+    this.foundingTransportGroup = group;
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
   private rebuildPlanet(): void {
     const prevRotY = this.planetArtifacts ? this.planetArtifacts.rootGroup.rotation.y : 2.65;
     this.disposeLivingLayer();
     if (this.planetArtifacts) {
       this.scene.remove(this.planetArtifacts.rootGroup);
+      this.foundingTransportGroup = null;
       for (const d of this.planetArtifacts.disposables) d.dispose();
       this.planetArtifacts = null;
     }
