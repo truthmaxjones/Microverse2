@@ -8,6 +8,7 @@ interface TitleScreenProps {
   seed: string;
   isFullscreen: boolean;
   onEnterUniverse: () => void;
+  onNewGame: () => void;
   onEnterGenesis: () => void;
   onOpenSettings: () => void;
   onToggleFullscreen: () => void;
@@ -20,6 +21,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   seed,
   isFullscreen,
   onEnterUniverse,
+  onNewGame,
   onEnterGenesis,
   onOpenSettings,
   onToggleFullscreen,
@@ -130,7 +132,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           Shape living worlds, survey uncharted continents, and prepare Genesis for the ecosystems to come.
         </p>
 
-        {/* Primary & Secondary CTAs (<= 3 actions total) */}
+        {/* Primary & Secondary CTAs */}
         <div className="pointer-events-auto flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -143,6 +145,18 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           >
             <Globe className="w-4 h-4" />
             <span>{hasSavedProgress ? 'Continue Genesis' : 'Explore Genesis'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onNewGame();
+            }}
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg text-sm font-semibold text-white bg-indigo-600/90 border border-indigo-400/60 hover:bg-indigo-500 transition-colors min-h-[44px] whitespace-nowrap cursor-pointer"
+          >
+            <span>＋</span>
+            <span>NEW GAME</span>
           </button>
 
           <button
