@@ -167,6 +167,7 @@ export class PlanetViewport {
   private livingArtifacts: LivingWorldBuildArtifacts | null = null;
   private livingState: LivingUniverseState | null = null;
   private foundingTransportGroup: THREE.Group | null = null;
+  private foundingTransportHitTarget: THREE.Mesh | null = null;
   private starFieldGroup: THREE.Group | null = null;
   private starDisposables: Array<{ dispose: () => void }> = [];
   private envRenderTarget: THREE.WebGLRenderTarget | null = null;
@@ -915,8 +916,17 @@ export class PlanetViewport {
       return;
     }
     const signature = `${arrival.coords.lat.toFixed(3)}:${arrival.coords.lon.toFixed(3)}:${arrival.vehicleName}`;
-    if (this.foundingTransportGroup?.userData.signature === signature && this.foundingTransportGroup.parent === root) return;
+    if (this.foundingTransportGroup?.userData.signature === signature && this.foundingTransportGroup.parent === root) {
+      if (this.foundingTransportHitTarget && this.livingArtifacts && !this.livingArtifacts.actorHitTargets.includes(this.foundingTransportHitTarget)) {
+        this.livingArtifacts.actorHitTargets.push(this.foundingTransportHitTarget);
+      }
+      return;
+    }
     if (this.foundingTransportGroup) {
+      if (this.foundingTransportHitTarget && this.livingArtifacts) {
+        this.livingArtifacts.actorHitTargets = this.livingArtifacts.actorHitTargets.filter((target) => target !== this.foundingTransportHitTarget);
+      }
+      this.foundingTransportHitTarget = null;
       this.foundingTransportGroup.parent?.remove(this.foundingTransportGroup);
       this.foundingTransportGroup.traverse((object) => {
         if (object instanceof THREE.Mesh) {
@@ -959,6 +969,15 @@ export class PlanetViewport {
       addMesh(new THREE.SphereGeometry(0.012, 8, 6), dark, [side * 0.035, -0.052, 0.045]);
     }
     addMesh(new THREE.SphereGeometry(1, 12, 8), glow, [0, 0.044, 0.012], [0.026, 0.014, 0.032]);
+    const hitTarget = new THREE.Mesh(
+      new THREE.SphereGeometry(0.19, 10, 8),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+    );
+    hitTarget.name = 'founders-landing-craft-hit-target';
+    hitTarget.userData.entityType = 'transport';
+    hitTarget.userData.entityId = 'founders-landing-craft';
+    group.add(hitTarget);
+    this.foundingTransportHitTarget = hitTarget;
     const direction = latLonToDirection(arrival.coords.lat, arrival.coords.lon);
     const sample = this.generator.sampleDirection(direction[0], direction[1], direction[2]);
     const baseRadius = computeOblateBaseRadius(sample.ny, this.generator.params, this.generator.getPhysicsProfile().flattening);
@@ -970,6 +989,7 @@ export class PlanetViewport {
     group.scale.setScalar(1.0);
     root.add(group);
     this.foundingTransportGroup = group;
+    if (this.livingArtifacts) this.livingArtifacts.actorHitTargets.push(hitTarget);
     this.renderer.shadowMap.needsUpdate = true;
   }
 
