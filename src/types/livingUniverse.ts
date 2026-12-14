@@ -687,6 +687,8 @@ export interface HomieFieldObservation {
 
 export interface HomieIndividual {
   id: string;
+  /** Founding biological sex; optional for backward compatibility with legacy saves. */
+  sex?: 'male' | 'female';
   name: string;
   specialty: HomieSpecialty;
   ageYears: number;
@@ -1163,6 +1165,8 @@ export interface PlayerDirectDirective {
 
 export interface LivingUniverseState {
   version: 3;
+  /** Persistent founding-arrival record; absent in worlds created before Operation 7. */
+  foundingArrival?: { method: 'transport'; vehicleName: string; status: 'landed' | 'operational' | 'decommissioned'; landedDay: number; coords: GeoCoordinates; history: string };
   seed: string;
   paused: boolean;
   timeScale: 1 | 3;
