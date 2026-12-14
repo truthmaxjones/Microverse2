@@ -16,7 +16,7 @@ import type {
   SpaceProgramState,
 } from '../types/livingUniverse';
 import { createSeededRng } from '../procedural/noise';
-import { ProceduralPlanetGenerator } from '../procedural/planetGenerator';
+import { ProceduralPlanetGenerator, latLonToDirection } from '../procedural/planetGenerator';
 import {
   ALL_FUNCTIONAL_SPECIES,
   SPECIES_ECOLOGY_META,
@@ -232,10 +232,15 @@ export function resolveHabitableAnchor(generator: ProceduralPlanetGenerator): Ge
 
 export function createInitialLivingUniverse(
   generator: ProceduralPlanetGenerator,
+  startingCoords?: GeoCoordinates,
 ): LivingUniverseState {
   const seed = generator.params.seed;
   generator.setHabitatSculptEdits([]);
-  const anchor = resolveHabitableAnchor(generator);
+  const selectedDirection = startingCoords ? latLonToDirection(startingCoords.lat, startingCoords.lon) : null;
+  const selectedSample = selectedDirection ? generator.sampleDirection(...selectedDirection) : null;
+  const anchor = selectedSample?.isLand && selectedSample.elevation >= 0.02
+    ? { ...selectedSample.coords }
+    : resolveHabitableAnchor(generator);
   getNavigationWorld(generator, anchor);
   const environment = createInitialEnvironmentState(seed);
   const wildlings = spawnInitialWildlings(generator, anchor, 4);
