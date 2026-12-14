@@ -906,27 +906,8 @@ export class PlanetViewport {
     );
   }
 
-  /** Adds the founders' landing craft as a persistent, visible world object. */
-  private syncFoundingTransport(): void {
-    const arrival = this.livingState?.foundingArrival;
-    const root = this.planetArtifacts?.rootGroup;
-    if (!arrival || !root) {
-      if (this.foundingTransportGroup?.parent) this.foundingTransportGroup.parent.remove(this.foundingTransportGroup);
-      this.foundingTransportGroup = null;
-      return;
-    }
-    const signature = `${arrival.coords.lat.toFixed(3)}:${arrival.coords.lon.toFixed(3)}:${arrival.vehicleName}`;
-    if (this.foundingTransportGroup?.userData.signature === signature && this.foundingTransportGroup.parent === root) {
-      if (this.foundingTransportHitTarget && this.livingArtifacts && !this.livingArtifacts.actorHitTargets.includes(this.foundingTransportHitTarget)) {
-        this.livingArtifacts.actorHitTargets.push(this.foundingTransportHitTarget);
-      }
-      return;
-    }
+  private disposeFoundingTransport(): void {
     if (this.foundingTransportGroup) {
-      if (this.foundingTransportHitTarget && this.livingArtifacts) {
-        this.livingArtifacts.actorHitTargets = this.livingArtifacts.actorHitTargets.filter((target) => target !== this.foundingTransportHitTarget);
-      }
-      this.foundingTransportHitTarget = null;
       this.foundingTransportGroup.parent?.remove(this.foundingTransportGroup);
       this.foundingTransportGroup.traverse((object) => {
         if (object instanceof THREE.Mesh) {
@@ -936,6 +917,31 @@ export class PlanetViewport {
         }
       });
     }
+    if (this.foundingTransportHitTarget && this.livingArtifacts) {
+      this.livingArtifacts.actorHitTargets = this.livingArtifacts.actorHitTargets.filter(
+        (target) => target !== this.foundingTransportHitTarget,
+      );
+    }
+    this.foundingTransportGroup = null;
+    this.foundingTransportHitTarget = null;
+  }
+
+  /** Adds the founders' landing craft as a persistent, visible world object. */
+  private syncFoundingTransport(): void {
+    const arrival = this.livingState?.foundingArrival;
+    const root = this.planetArtifacts?.rootGroup;
+    if (!arrival || !root) {
+      this.disposeFoundingTransport();
+      return;
+    }
+    const signature = `${arrival.coords.lat.toFixed(3)}:${arrival.coords.lon.toFixed(3)}:${arrival.vehicleName}`;
+    if (this.foundingTransportGroup?.userData.signature === signature && this.foundingTransportGroup.parent === root) {
+      if (this.foundingTransportHitTarget && this.livingArtifacts && !this.livingArtifacts.actorHitTargets.includes(this.foundingTransportHitTarget)) {
+        this.livingArtifacts.actorHitTargets.push(this.foundingTransportHitTarget);
+      }
+      return;
+    }
+    this.disposeFoundingTransport();
 
     const group = new THREE.Group();
     group.name = 'founders-landing-craft';
@@ -997,8 +1003,8 @@ export class PlanetViewport {
     const prevRotY = this.planetArtifacts ? this.planetArtifacts.rootGroup.rotation.y : 2.65;
     this.disposeLivingLayer();
     if (this.planetArtifacts) {
+      this.disposeFoundingTransport();
       this.scene.remove(this.planetArtifacts.rootGroup);
-      this.foundingTransportGroup = null;
       for (const d of this.planetArtifacts.disposables) d.dispose();
       this.planetArtifacts = null;
     }
