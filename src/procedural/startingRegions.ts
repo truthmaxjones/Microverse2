@@ -1,6 +1,6 @@
 import type { GeoCoordinates, SurfaceSample } from '../types/game';
 import { createSeededRng } from './noise';
-import { directionToLatLon, generateRegionName, ProceduralPlanetGenerator } from './planetGenerator';
+import { generateRegionName, ProceduralPlanetGenerator } from './planetGenerator';
 
 export interface StartingRegionCandidate {
   id: string;
