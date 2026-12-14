@@ -1,6 +1,6 @@
 import type { LivingUniverseState } from './livingUniverse';
 
-export type AppScreen = 'title' | 'universe' | 'explore';
+export type AppScreen = 'title' | 'new_game' | 'universe' | 'explore';
 
 export type GraphicsPresetId = 'low' | 'medium' | 'high' | 'ultra';
 
