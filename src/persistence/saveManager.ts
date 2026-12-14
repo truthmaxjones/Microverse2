@@ -113,6 +113,7 @@ function generateSaveId(): string {
 export function createInitialSaveData(
   customParams?: Partial<PlanetGenerationParams>,
   graphicsPreset: GraphicsPresetId = 'medium',
+  startingCoords?: import('../types/game').GeoCoordinates,
 ): SaveData {
   const now = new Date().toISOString();
   const genesisParams: PlanetGenerationParams = {
@@ -124,7 +125,7 @@ export function createInitialSaveData(
     },
   };
   const generator = new ProceduralPlanetGenerator(genesisParams);
-  const livingUniverse = createInitialLivingUniverse(generator);
+  const livingUniverse = createInitialLivingUniverse(generator, startingCoords);
 
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
