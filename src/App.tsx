@@ -265,6 +265,11 @@ export default function App() {
               setLivingActionFeedback(`Inspecting ${h.name} (${h.specialty}).`);
               setLivingDrawerOpen(true);
             }
+          } else if (sel.entityType === 'transport' && lu.foundingArrival) {
+            viewport.flyToCoordinates(lu.foundingArrival.coords, 3.05);
+            setLivingDrawerTab('overview');
+            setLivingActionFeedback(`${lu.foundingArrival.vehicleName}: landed on Day ${lu.foundingArrival.landedDay}. The craft remains available as the founders’ shelter and first workshop.`);
+            setLivingDrawerOpen(true);
           } else {
             viewport.flyToCoordinates(lu.settlement.coords, 3.25);
             setLivingDrawerTab('overview');
