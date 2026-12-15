@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_GENESIS_PARAMS, ProceduralPlanetGenerator } from '../procedural/planetGenerator';
 import { generateLivingSurfaceLayout, evaluateRegionalClimate } from './weatherAndSurface';
+import { generateStartingRegionCandidates } from '../procedural/startingRegions';
 import {
   createInitialLivingUniverse,
   encourageHomieCollaboration,
@@ -11,6 +12,29 @@ import {
   setGuidancePriority,
   stepLivingUniverse,
 } from './livingUniverseEngine';
+
+test('New Game landing candidates are deterministic, habitable land and become the actual settlement and transport site', () => {
+  const gen = new ProceduralPlanetGenerator(DEFAULT_GENESIS_PARAMS);
+  const candidatesA = generateStartingRegionCandidates(gen, 6);
+  const candidatesB = generateStartingRegionCandidates(new ProceduralPlanetGenerator(DEFAULT_GENESIS_PARAMS), 6);
+  assert.ok(candidatesA.length > 0);
+  assert.deepEqual(candidatesA, candidatesB);
+  for (const candidate of candidatesA) {
+    const direction = [
+      Math.cos(candidate.coords.lat * Math.PI / 180) * Math.sin(candidate.coords.lon * Math.PI / 180),
+      Math.sin(candidate.coords.lat * Math.PI / 180),
+      Math.cos(candidate.coords.lat * Math.PI / 180) * Math.cos(candidate.coords.lon * Math.PI / 180),
+    ] as const;
+    const sample = gen.sampleDirection(...direction);
+    assert.equal(sample.isLand, true);
+    assert.ok(sample.elevation >= 0.02);
+  }
+  const chosen = candidatesA[0];
+  const world = createInitialLivingUniverse(gen, chosen.coords);
+  assert.deepEqual(world.settlement.coords, chosen.coords);
+  assert.deepEqual(world.foundingArrival?.coords, chosen.coords);
+  assert.equal(world.foundingArrival?.method, 'transport');
+});
 
 test('Living surface layout deterministically generates biome-appropriate flora and geological props', () => {
   const gen = new ProceduralPlanetGenerator(DEFAULT_GENESIS_PARAMS);

@@ -72,7 +72,7 @@ function batchAndBuildWildlingLod(
 }
 
 export interface LivingActorSelection {
-  entityType: 'wildling' | 'homie' | 'settlement';
+  entityType: 'wildling' | 'homie' | 'settlement' | 'transport';
   entityId: string;
 }
 
