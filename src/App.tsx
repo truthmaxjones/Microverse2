@@ -52,6 +52,7 @@ import {
   type ViewportDiagnostics,
 } from './engine/PlanetViewport';
 import { TitleScreen } from './ui/TitleScreen';
+import { NewGameScreen } from './ui/NewGameScreen';
 import { UniverseOverview } from './ui/UniverseOverview';
 import { ExplorationHUD } from './ui/ExplorationHUD';
 import { DiscoveryJournal } from './ui/DiscoveryJournal';
@@ -264,6 +265,11 @@ export default function App() {
               setLivingActionFeedback(`Inspecting ${h.name} (${h.specialty}).`);
               setLivingDrawerOpen(true);
             }
+          } else if (sel.entityType === 'transport' && lu.foundingArrival) {
+            viewport.flyToCoordinates(lu.foundingArrival.coords, 3.05);
+            setLivingDrawerTab('overview');
+            setLivingActionFeedback(`${lu.foundingArrival.vehicleName}: landed on Day ${lu.foundingArrival.landedDay}. The craft remains available as the founders’ shelter and first workshop.`);
+            setLivingDrawerOpen(true);
           } else {
             viewport.flyToCoordinates(lu.settlement.coords, 3.25);
             setLivingDrawerTab('overview');
@@ -406,6 +412,23 @@ export default function App() {
     envState.showAtmosphere,
     envState.showMarkers,
   ]);
+
+  const openNewGame = useCallback(() => {
+    audioManager.playUiTap(1.08);
+    setScreen('new_game');
+  }, []);
+
+  const startNewGame = useCallback((name: string, seed: string, startingCoords: GeoCoordinates) => {
+    const next = createInitialSaveData({ name, seed, archetype: 'temperate_genesis' }, saveDataRef.current.graphicsPreset, startingCoords);
+    persistState(next);
+    setSelectedRegion(null);
+    setRecentDiscovery(null);
+    setLivingDrawerOpen(false);
+    setScreen('explore');
+    audioManager.startOrbitalAmbience();
+    audioManager.playUiTap(1.12);
+    if (window.innerWidth <= 1024 || 'ontouchstart' in window) void requestFullscreenLandscape();
+  }, [persistState]);
 
   const enterGenesis = useCallback(() => {
     audioManager.startOrbitalAmbience();
@@ -1003,12 +1026,20 @@ export default function App() {
           seed={saveData.genesisParams.seed}
           isFullscreen={displayState.isFullscreen}
           onEnterUniverse={enterUniverse}
+          onNewGame={openNewGame}
           onEnterGenesis={enterGenesis}
           onToggleFullscreen={handleToggleFullscreen}
           onOpenSettings={() => {
             audioManager.playUiTap();
             setSettingsOpen(true);
           }}
+        />
+      )}
+
+      {screen === 'new_game' && (
+        <NewGameScreen
+          onStart={startNewGame}
+          onBack={() => setScreen('title')}
         />
       )}
 

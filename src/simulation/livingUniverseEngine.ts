@@ -16,7 +16,7 @@ import type {
   SpaceProgramState,
 } from '../types/livingUniverse';
 import { createSeededRng } from '../procedural/noise';
-import { ProceduralPlanetGenerator } from '../procedural/planetGenerator';
+import { ProceduralPlanetGenerator, latLonToDirection } from '../procedural/planetGenerator';
 import {
   ALL_FUNCTIONAL_SPECIES,
   SPECIES_ECOLOGY_META,
@@ -242,10 +242,15 @@ export function resolveHabitableAnchor(generator: ProceduralPlanetGenerator): Ge
 
 export function createInitialLivingUniverse(
   generator: ProceduralPlanetGenerator,
+  startingCoords?: GeoCoordinates,
 ): LivingUniverseState {
   const seed = generator.params.seed;
   generator.setHabitatSculptEdits([]);
-  const anchor = resolveHabitableAnchor(generator);
+  const selectedDirection = startingCoords ? latLonToDirection(startingCoords.lat, startingCoords.lon) : null;
+  const selectedSample = selectedDirection ? generator.sampleDirection(...selectedDirection) : null;
+  const anchor = selectedSample?.isLand && selectedSample.elevation >= 0.02
+    ? { ...selectedSample.coords }
+    : resolveHabitableAnchor(generator);
   getNavigationWorld(generator, anchor);
   const environment = createInitialEnvironmentState(seed);
   const wildlings = spawnInitialWildlings(generator, anchor, 4);
@@ -256,7 +261,7 @@ export function createInitialLivingUniverse(
     seed,
   );
   const settlement = hydrateSettlementForOp5(rawSettlement);
-  const homies = rawHomies.map((h) => hydrateHomieForOp5(h, settlement, rawHomies));
+  const homies = rawHomies.map((h, idx) => hydrateHomieForOp5({ ...h, sex: idx < 3 ? 'male' : 'female' }, settlement, rawHomies));
   const organizations = createInitialOrganizationsOp5(homies, settlement, 1);
   for (const h of homies) {
     const org = organizations.find((o) => o.memberIds.includes(h.id));
@@ -287,6 +292,16 @@ export function createInitialLivingUniverse(
 
   const chronicle: ChronicleEvent[] = [
     {
+      id: 'chr-init-transport',
+      day: 1,
+      hour: 10.0,
+      season: 'Spring',
+      category: 'society',
+      title: 'The Founders Arrive by Transport',
+      detail: 'Six founding Homies—three male and three female—landed together. Their transport remains at the landing site as the first shared shelter and source of early infrastructure.',
+      actors: homies.map((h) => h.name),
+    },
+    {
       id: 'chr-init-1',
       day: 1,
       hour: 10.5,
@@ -311,6 +326,14 @@ export function createInitialLivingUniverse(
   return {
     version: 3,
     seed,
+    foundingArrival: {
+      method: 'transport',
+      vehicleName: 'Founders’ Landing Craft',
+      status: 'operational',
+      landedDay: 1,
+      coords: { ...anchor },
+      history: 'The six founding Homies arrived together aboard the Founders’ Landing Craft. The vessel remains at the landing site as their first shared shelter, workshop, and source of recoverable materials.',
+    },
     paused: false,
     timeScale: 1,
     environment,
