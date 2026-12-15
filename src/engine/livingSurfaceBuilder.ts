@@ -12,7 +12,7 @@ import type { GraphicsQualityProfile } from '../systems/graphicsConfig';
 import { ProceduralPlanetGenerator, latLonToDirection } from '../procedural/planetGenerator';
 import { createSeededRng } from '../procedural/noise';
 import { generateLivingSurfaceLayout } from '../simulation/weatherAndSurface';
-import { computeTerrainRadialOffset } from './planetMeshBuilder';
+import { computeOblateBaseRadius, computeTerrainRadialOffset } from './planetMeshBuilder';
 import {
   createMicroverseMaterialLibrary,
   type MicroverseMaterialLibrary,
@@ -160,7 +160,8 @@ export function getTerrainSurfaceRadius(
   dz: number,
 ): { radius: number; isLand: boolean } {
   const sample = generator.sampleDirection(dx, dy, dz);
-  const r = generator.params.radius;
+  const flattening = generator.getPhysicsProfile().flattening;
+  const r = computeOblateBaseRadius(sample.ny, generator.params, flattening);
   const offset = sample.isLand ? computeTerrainRadialOffset(sample, generator.params) : 0.004;
   return { radius: r + offset, isLand: sample.isLand };
 }

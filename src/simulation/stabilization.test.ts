@@ -87,13 +87,14 @@ test('Layered AI priority: urgent survival needs override idle wandering with re
   assert.ok(stalker && hopper);
 
   // Force urgent thirst on Stalker and urgent moisture loss on Dewhopper
+  // (keep predators outside Dewhopper's immediate threat-evasion radius so Priority 2 survival need is tested cleanly)
   state = {
     ...state,
     wildlings: state.wildlings.map((w) => {
       if (w.id === stalker.id) {
         return {
           ...w,
-          needs: { ...w.needs, hydration: 22, hunger: 85, energy: 85, shelter: 85 },
+          needs: { ...w.needs, hydration: 22, hunger: 85, energy: 85 },
           navigation: { ...w.navigation!, destination: null, goalCommitHours: 0 },
         };
       }
@@ -103,6 +104,19 @@ test('Layered AI priority: urgent survival needs override idle wandering with re
           needs: { ...w.needs, moisture: 22, hydration: 75, hunger: 85, energy: 85 },
           navigation: { ...w.navigation!, destination: null, goalCommitHours: 0 },
         };
+      }
+      if (w.speciesId === 'forest_stalker' || w.speciesId === 'emerald_runner') {
+        const dLat = Math.abs(w.coords.lat - hopper.coords.lat);
+        const dLon = Math.abs(w.coords.lon - hopper.coords.lon);
+        if (dLat < 16 && dLon < 16) {
+          return {
+            ...w,
+            coords: {
+              lat: w.coords.lat,
+              lon: ((w.coords.lon + 60 + 180) % 360) - 180,
+            },
+          };
+        }
       }
       return w;
     }),

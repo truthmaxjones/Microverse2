@@ -58,6 +58,16 @@ import {
 import { getNavigationWorld } from './navigationWorld';
 import { createHabitatSculptEdit } from './habitatSculpting';
 import type { HomieTaskKind } from '../types/livingUniverse';
+import type { PlanetOverlayMode } from '../types/planetary';
+import {
+  createInitialPlanetaryEarthState,
+  hydratePlanetaryEarthState,
+  performDepositSurveyOrExtract,
+  setOverlayModeInState,
+  stepPlanetaryEarthSimulation,
+  toggleGeologicalAlertsInState,
+} from '../planetary/planetaryIntegration';
+import { MATERIAL_PHYSICS_LIBRARY } from '../planetary/resourceGeology';
 
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
@@ -252,7 +262,11 @@ export function createInitialLivingUniverse(
     const org = organizations.find((o) => o.memberIds.includes(h.id));
     if (org) h.organizationId = org.id;
   }
-  const materials = createInitialMaterials();
+  const materials = createInitialMaterials().map((m) => ({
+    ...m,
+    physicsSpec: MATERIAL_PHYSICS_LIBRARY[m.id] ?? m.physicsSpec,
+  }));
+  const earthState = createInitialPlanetaryEarthState(generator, anchor, 1);
   const knowledge = createInitialKnowledge().map((k) => ({
     ...k,
     confidence: 72,
@@ -322,6 +336,7 @@ export function createInitialLivingUniverse(
     teachingSessions: [],
     prototypeProjects: [],
     directDirectives: [],
+    earthState,
   };
 }
 
@@ -546,7 +561,37 @@ export function stepLivingUniverse(
     );
   }
 
-  // 5. Dynamic Supply-and-Demand Economy (weather + pollination + priorities + inventions)
+  // 4.5. Step Operation 6 Planetary Earth Simulation (aquifers, soil fertility, sea-level drift, tectonic/flood events)
+  const prevEarthState = hydratePlanetaryEarthState(
+    state.earthState,
+    generator,
+    homiesResult.settlement.coords,
+    nextEnv.simDay,
+  );
+  const earthStep = stepPlanetaryEarthSimulation(
+    prevEarthState,
+    generator,
+    nextEnv,
+    homiesResult.settlement.coords,
+    state.economy.commodities.fresh_water.consumptionPerDay,
+    settlementClimate.condition,
+    deltaSimHours,
+    rng,
+  );
+  if (earthStep.notableEvent && earthStep.next.geologicalAlertsEnabled) {
+    chronicle = appendChronicle(
+      chronicle,
+      nextEnv.simDay,
+      nextEnv.simHour,
+      nextEnv.season,
+      'weather',
+      earthStep.notableEvent.title,
+      earthStep.notableEvent.detail,
+      ['Planet Science'],
+    );
+  }
+
+  // 5. Dynamic Supply-and-Demand Economy (weather + pollination + soil/aquifer realism + priorities + inventions)
   const foodInvBonus = homiesResult.inventions.reduce(
     (acc, i) => acc + (i.effect.foodOutputBonus ?? 0),
     0,
@@ -569,6 +614,8 @@ export function stepLivingUniverse(
           ? 1.14
           : 1.0;
   const pollinationCropMult = 0.88 + (nextFoodWeb.pollinationRate / 100) * 0.28;
+  const soilCropMult = 0.86 + (earthStep.next.waterCycle.havenCropSuitabilityPct / 100) * 0.28;
+  const aquiferWaterMult = 0.78 + (earthStep.next.havenAquiferPct / 100) * 0.34;
   const priorityFoodMult = state.economy.guidancePriority === 'ecology_food' ? 1.24 : 1.0;
   const priorityTradeMult = state.economy.guidancePriority === 'trade_prosperity' ? 1.18 : 1.0;
 
@@ -578,8 +625,15 @@ export function stepLivingUniverse(
   };
 
   const productionAdjust: Record<CommodityId, number> = {
-    food: 18 * weatherCropMult * pollinationCropMult * priorityFoodMult * (1 + foodInvBonus / 100),
-    fresh_water: 22 * (settlementClimate.condition === 'drought' ? 0.76 : 1.08),
+    food:
+      18 *
+      weatherCropMult *
+      pollinationCropMult *
+      soilCropMult *
+      priorityFoodMult *
+      (1 + foodInvBonus / 100),
+    fresh_water:
+      22 * aquiferWaterMult * (settlementClimate.condition === 'drought' ? 0.76 : 1.08),
     timber: 14 * (regionalFloraBiomass / 78),
     silicate_ore: 8 * (state.economy.guidancePriority === 'science_materials' ? 1.26 : 1.0),
     bio_fiber: 4 + nextWildlings.filter((w) => w.shedBioFiberReady).length * 0.9,
@@ -724,6 +778,7 @@ export function stepLivingUniverse(
     teachingSessions: op5Result.teachingSessions,
     prototypeProjects: op5Result.prototypeProjects,
     directDirectives: op5Result.directDirectives,
+    earthState: earthStep.next,
     simTelemetry: {
       nearbyCount: wildlingStep.lodCounts.nearby,
       distantCount: wildlingStep.lodCounts.distant,
@@ -1348,3 +1403,36 @@ export function undoLastHabitatSculpt(
     affectedRadiusDeg: removed.radiusDeg,
   };
 }
+
+/**
+ * Operation 6: Dispatches Homie geological survey or finite-reserve extraction at a real bedrock deposit.
+ */
+export function dispatchDepositSurveyOrExtract(
+  state: LivingUniverseState,
+  generator: ProceduralPlanetGenerator,
+  depositId: string,
+): { nextState: LivingUniverseState; ok: boolean; feedback: string } {
+  return performDepositSurveyOrExtract(state, generator, depositId);
+}
+
+/**
+ * Operation 6: Persists the active 3D planetary science overlay preference.
+ */
+export function setPlanetOverlayPreference(
+  state: LivingUniverseState,
+  generator: ProceduralPlanetGenerator,
+  mode: PlanetOverlayMode,
+): LivingUniverseState {
+  return setOverlayModeInState(state, generator, mode);
+}
+
+/**
+ * Operation 6: Toggles geological chronicle alerts (tremors, vents, flood pulses).
+ */
+export function toggleGeologicalAlerts(
+  state: LivingUniverseState,
+  generator: ProceduralPlanetGenerator,
+): LivingUniverseState {
+  return toggleGeologicalAlertsInState(state, generator);
+}
+

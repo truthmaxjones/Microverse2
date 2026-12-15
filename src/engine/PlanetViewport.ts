@@ -663,8 +663,8 @@ export class PlanetViewport {
       this.followWildlingId = null;
       this.desiredLookAt.set(0, 0, 0);
       this.cameraController.resetTargetOffset();
-      // Rotate planet smoothly to orient cutaway facing the viewer
-      this.planetArtifacts.rootGroup.rotation.y = 0.72;
+      // Rotate planet so the (-X, -Z) open 90° wedge faces (-X, +Z) directly toward the viewer
+      this.planetArtifacts.rootGroup.rotation.y = Math.PI / 2;
       this.cameraFlyTarget = new THREE.Vector3(-4.1, 2.3, 4.4);
     }
     this.emitScaleTelemetryNow();

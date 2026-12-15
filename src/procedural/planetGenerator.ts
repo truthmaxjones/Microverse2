@@ -8,6 +8,12 @@ import type {
   SurfaceSample,
 } from '../types/game';
 import type { HabitatSculptEdit } from '../types/livingUniverse';
+import type { PlanetaryPhysicsProfile } from '../types/planetary';
+import {
+  derivePlanetaryPhysicsProfile,
+  getPlanetaryTectonicModel,
+  type PlanetaryTectonicModel,
+} from '../planetary/earthModel';
 import { createSeededRng, hashSeedString, SeededNoise3D } from './noise';
 
 export const DEFAULT_GENESIS_COLOR_IDENTITY: PlanetColorIdentity = {
@@ -39,7 +45,7 @@ export const DEFAULT_GENESIS_PARAMS: PlanetGenerationParams = {
   polarCapStart: 0.78,
   cloudDensity: 0.68,
   atmosphereIntensity: 1.0,
-  axialTiltDeg: 18.5,
+  axialTiltDeg: 23.44,
   colorIdentity: DEFAULT_GENESIS_COLOR_IDENTITY,
 };
 
@@ -287,6 +293,8 @@ export class ProceduralPlanetGenerator {
   private readonly moistureNoise: SeededNoise3D;
   private readonly detailNoise: SeededNoise3D;
   private readonly mineralNoise: SeededNoise3D;
+  private readonly physicsProfile: PlanetaryPhysicsProfile;
+  private readonly tectonicModel: PlanetaryTectonicModel;
   private readonly palette: {
     deepOcean: [number, number, number];
     shallowOcean: [number, number, number];
@@ -318,6 +326,8 @@ export class ProceduralPlanetGenerator {
     this.moistureNoise = new SeededNoise3D(baseHash ^ 0x9c0d1e2f);
     this.detailNoise = new SeededNoise3D(baseHash ^ 0x3b4c5d6e);
     this.mineralNoise = new SeededNoise3D(baseHash ^ 0x7f8a9b0c);
+    this.physicsProfile = derivePlanetaryPhysicsProfile(this.params);
+    this.tectonicModel = getPlanetaryTectonicModel(this.params.planetId, this.params.seed);
 
     const c = params.colorIdentity;
     this.palette = {
@@ -331,6 +341,14 @@ export class ProceduralPlanetGenerator {
       mountain: hexToRgb01(c.landMountainHex),
       snow: hexToRgb01(c.snowHex),
     };
+  }
+
+  public getPhysicsProfile(): PlanetaryPhysicsProfile {
+    return this.physicsProfile;
+  }
+
+  public getTectonicModel(): PlanetaryTectonicModel {
+    return this.tectonicModel;
   }
 
   /**
@@ -402,9 +420,18 @@ export class ProceduralPlanetGenerator {
       0.52,
     );
 
-    const baseHeight = continent * 0.72 + islands - p.oceanCoverage;
+    // Deterministic tectonic plate coupling (coherent continents, orogeny belts, subduction trenches)
+    const tec = this.tectonicModel.sampleDirection(nx, ny, nz);
+
+    const baseHeight =
+      continent * 0.68 + tec.tectonicElevationDelta * 0.34 + islands - p.oceanCoverage;
     const landMask = smoothstep(-0.04, 0.22, baseHeight);
-    const mountainLift = Math.pow(rawRidge, 1.55) * 0.44 * landMask * clamp(p.mountainFrequency, 0.4, 1.8);
+    const tectonicOrogenyBoost = tec.orogenyFactor * 0.2 * (0.45 + rawRidge * 0.55);
+    const tectonicTrenchCut = !(baseHeight > 0.06) ? -tec.trenchFactor * 0.2 : 0;
+    const mountainLift =
+      (Math.pow(rawRidge, 1.55) * 0.42 + tectonicOrogenyBoost) *
+      landMask *
+      clamp(p.mountainFrequency, 0.4, 1.8);
     const microRelief = this.detailNoise.noise3D(nx * 11.5, ny * 11.5, nz * 11.5) * 0.025 * landMask;
 
     let sculptElevDelta = 0;
@@ -424,7 +451,11 @@ export class ProceduralPlanetGenerator {
       sculptMoistDelta = clamp(sculptMoistDelta, -0.35, 0.45);
     }
 
-    const elevation = clamp(baseHeight + mountainLift + microRelief + sculptElevDelta, -0.75, 0.95);
+    const elevation = clamp(
+      baseHeight + mountainLift + tectonicTrenchCut + microRelief + sculptElevDelta,
+      -0.75,
+      0.95,
+    );
     const isLand = elevation >= 0;
 
     // Latitude climate & moisture
@@ -443,13 +474,15 @@ export class ProceduralPlanetGenerator {
     const temperatureC =
       Math.round((-24 + solarLatFactor * 58 - altitudeCooling + (moisture - 0.5) * 4) * 10) / 10;
 
-    // Mineral richness concentrates in ridges, arid basins, and deep trenches
+    // Mineral richness concentrates along tectonic boundaries, ridges, arid basins, and deep trenches
     const mineralNoiseVal =
       this.mineralNoise.fbm3D(nx * 4.2, ny * 4.2, nz * 4.2, 3) * 0.5 + 0.5;
     const mineralRaw =
-      mineralNoiseVal * 52 +
-      rawRidge * 34 +
-      (isLand && moisture < 0.42 ? 16 : 0) +
+      mineralNoiseVal * 48 +
+      rawRidge * 30 +
+      tec.boundaryProximity * 14 +
+      tec.volcanicPotential * 8 +
+      (isLand && moisture < 0.42 ? 15 : 0) +
       (!isLand && elevation < -0.18 ? 14 : 0);
     const mineralIndex = Math.round(clamp(mineralRaw, 8, 99));
 

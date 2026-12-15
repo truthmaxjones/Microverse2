@@ -3,6 +3,9 @@ import type { DiscoverableFeature, GeoCoordinates, PlanetGenerationParams, Surfa
 import type { GraphicsQualityProfile } from '../systems/graphicsConfig';
 import { ProceduralPlanetGenerator, latLonToDirection } from '../procedural/planetGenerator';
 import { createSeededRng, SeededNoise3D } from '../procedural/noise';
+import { computeOblateRadiusFactor } from '../planetary/earthModel';
+import { getGlobalEarthGeography } from '../planetary/hydrologyAndClimate';
+import { buildPlanetaryCutawayGroup, latLonToSphereCanvasXY } from './planetaryVisuals';
 
 export interface PlanetBuildArtifacts {
   rootGroup: THREE.Group;
@@ -15,6 +18,9 @@ export interface PlanetBuildArtifacts {
   };
   oceanMesh: THREE.Mesh;
   oceanMaterial: THREE.ShaderMaterial;
+  overlayMesh: THREE.Mesh;
+  overlayMaterial: THREE.MeshBasicMaterial;
+  cutawayGroup: THREE.Group;
   cloudMesh: THREE.Mesh;
   cloudMaterial: THREE.ShaderMaterial;
   cirrusCloudMesh: THREE.Mesh | null;
@@ -41,6 +47,17 @@ function clamp(v: number, min: number, max: number): number {
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * Mean-radius-preserving oblate spheroid base radius at unit-sphere height ny = sin(lat).
+ */
+export function computeOblateBaseRadius(
+  ny: number,
+  params: Pick<PlanetGenerationParams, 'radius'>,
+  flattening = 0.003353,
+): number {
+  return params.radius * computeOblateRadiusFactor(ny, flattening);
 }
 
 /**
@@ -284,7 +301,60 @@ function createPlanetSurfaceMaps(
     }
   }
 
-  if (albedoCtx && albedoImg) albedoCtx.putImageData(albedoImg, 0, 0);
+  if (albedoCtx && albedoImg) {
+    albedoCtx.putImageData(albedoImg, 0, 0);
+
+    // Operation 6: Bake coherent deterministic D8 rivers and inland lakes onto natural planet albedo
+    const geo = getGlobalEarthGeography(generator);
+    albedoCtx.save();
+    albedoCtx.lineCap = 'round';
+    albedoCtx.lineJoin = 'round';
+    for (const river of geo.rivers) {
+      if (river.nodes.length < 2) continue;
+      const pts = river.nodes.map((n) =>
+        latLonToSphereCanvasXY(n.coords.lat, n.coords.lon, width, height),
+      );
+      // Soft fertile riparian greenery border
+      albedoCtx.strokeStyle = 'rgba(42, 114, 72, 0.35)';
+      albedoCtx.lineWidth = Math.max(2.4, width * 0.0046);
+      albedoCtx.beginPath();
+      albedoCtx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        if (Math.abs(pts[i].x - pts[i - 1].x) > width * 0.42) {
+          albedoCtx.stroke();
+          albedoCtx.beginPath();
+          albedoCtx.moveTo(pts[i].x, pts[i].y);
+        } else {
+          albedoCtx.lineTo(pts[i].x, pts[i].y);
+        }
+      }
+      albedoCtx.stroke();
+
+      // River channel ribbon
+      albedoCtx.strokeStyle = 'rgba(34, 134, 178, 0.82)';
+      albedoCtx.lineWidth = Math.max(1.2, width * 0.0022);
+      albedoCtx.beginPath();
+      albedoCtx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        if (Math.abs(pts[i].x - pts[i - 1].x) > width * 0.42) {
+          albedoCtx.stroke();
+          albedoCtx.beginPath();
+          albedoCtx.moveTo(pts[i].x, pts[i].y);
+        } else {
+          albedoCtx.lineTo(pts[i].x, pts[i].y);
+        }
+      }
+      albedoCtx.stroke();
+    }
+    for (const lake of geo.lakes) {
+      const pt = latLonToSphereCanvasXY(lake.coords.lat, lake.coords.lon, width, height);
+      albedoCtx.fillStyle = 'rgba(28, 126, 168, 0.88)';
+      albedoCtx.beginPath();
+      albedoCtx.ellipse(pt.x, pt.y, Math.max(2.2, width * 0.0038), Math.max(1.6, width * 0.0028), 0, 0, Math.PI * 2);
+      albedoCtx.fill();
+    }
+    albedoCtx.restore();
+  }
   if (roughCtx && roughImg) roughCtx.putImageData(roughImg, 0, 0);
   if (normalCtx && normalImg) normalCtx.putImageData(normalImg, 0, 0);
 
@@ -566,6 +636,7 @@ export function buildProceduralPlanet(
 ): PlanetBuildArtifacts {
   const params: PlanetGenerationParams = generator.params;
   const radius = params.radius;
+  const flattening = generator.getPhysicsProfile().flattening;
   const rootGroup = new THREE.Group();
   const disposables: Array<{ dispose: () => void }> = [];
 
@@ -573,7 +644,7 @@ export function buildProceduralPlanet(
   rootGroup.rotation.order = 'ZXY';
   rootGroup.rotation.z = THREE.MathUtils.degToRad(params.axialTiltDeg);
 
-  // 1. TRUE 3D DISPLACED TERRAIN SPHERE + PAIRED ALBEDO / NORMAL / ROUGHNESS MAPS + WORLD-SPACE DETAIL SHADER
+  // 1. TRUE 3D DISPLACED OBLATE TERRAIN SPHERE + PAIRED ALBEDO / NORMAL / ROUGHNESS MAPS + WORLD-SPACE DETAIL SHADER
   const widthSegs = Math.max(72, Math.min(176, profile.terrainDetail * 2 + 8));
   const heightSegs = Math.max(48, Math.min(112, Math.round(profile.terrainDetail * 1.35)));
   const terrainGeo = new THREE.SphereGeometry(radius, widthSegs, heightSegs);
@@ -585,8 +656,9 @@ export function buildProceduralPlanet(
     const vy = posAttr.getY(i);
     const vz = posAttr.getZ(i);
     const sample = generator.sampleDirection(vx, vy, vz);
+    const oblateR = computeOblateBaseRadius(sample.ny, params, flattening);
     const disp = computeTerrainRadialOffset(sample, params);
-    const r = radius + disp;
+    const r = oblateR + disp;
     posAttr.setXYZ(i, sample.nx * r, sample.ny * r, sample.nz * r);
   }
 
@@ -764,7 +836,7 @@ export function buildProceduralPlanet(
   rootGroup.add(terrainMesh);
   disposables.push(terrainGeo, terrainMat);
 
-  // 2. MULTI-OCTAVE ANIMATED OCEAN SHADER (Caustics, Shoreline Surf, Sky Fresnel, Crisp Sun Glint)
+  // 2. MULTI-OCTAVE ANIMATED OBLATE OCEAN SHADER (Caustics, Shoreline Surf, Sky Fresnel, Crisp Sun Glint)
   const oceanGeo = new THREE.SphereGeometry(
     radius * 1.0012,
     profile.oceanSegments,
@@ -773,9 +845,15 @@ export function buildProceduralPlanet(
   const oceanPos = oceanGeo.attributes.position as THREE.BufferAttribute;
   const waterDepth = new Float32Array(oceanPos.count);
   for (let i = 0; i < oceanPos.count; i++) {
-    const s = generator.sampleDirection(oceanPos.getX(i), oceanPos.getY(i), oceanPos.getZ(i));
+    const ox = oceanPos.getX(i);
+    const oy = oceanPos.getY(i);
+    const oz = oceanPos.getZ(i);
+    const s = generator.sampleDirection(ox, oy, oz);
+    const oceanR = computeOblateBaseRadius(s.ny, params, flattening) * 1.0012;
+    oceanPos.setXYZ(i, s.nx * oceanR, s.ny * oceanR, s.nz * oceanR);
     waterDepth[i] = clamp(-s.elevation / 0.34, 0, 1);
   }
+  oceanGeo.computeVertexNormals();
   oceanGeo.setAttribute('aDepth', new THREE.BufferAttribute(waterDepth, 1));
 
   const oceanMaterial = new THREE.ShaderMaterial({
@@ -899,6 +977,43 @@ export function buildProceduralPlanet(
   oceanMesh.renderOrder = 1;
   rootGroup.add(oceanMesh);
   disposables.push(oceanGeo, oceanMaterial);
+
+  // 2.5. TERRAIN-HUGGING 3D PLANETARY SCIENCE OVERLAY SHELL (tectonics, climate, hydrology, resources)
+  // Conforms above BOTH ocean AND high continental mountain ridges so overlays never clip beneath terrain
+  const overlayGeo = new THREE.SphereGeometry(radius, 96, 64);
+  const oPos = overlayGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < oPos.count; i++) {
+    const ox = oPos.getX(i);
+    const oy = oPos.getY(i);
+    const oz = oPos.getZ(i);
+    const s = generator.sampleDirection(ox, oy, oz);
+    const oblateR = computeOblateBaseRadius(s.ny, params, flattening);
+    const terrainR = oblateR + computeTerrainRadialOffset(s, params);
+    const overlayR = Math.max(oblateR + 0.016, terrainR + 0.018);
+    oPos.setXYZ(i, s.nx * overlayR, s.ny * overlayR, s.nz * overlayR);
+  }
+  overlayGeo.computeVertexNormals();
+  const overlayMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const overlayMesh = new THREE.Mesh(overlayGeo, overlayMaterial);
+  overlayMesh.name = 'planet-science-overlay';
+  overlayMesh.renderOrder = 6;
+  overlayMesh.visible = false;
+  rootGroup.add(overlayMesh);
+  disposables.push(overlayGeo, overlayMaterial);
+
+  // 2.6. TOGGLEABLE 3D PLANETARY INTERIOR CUTAWAY GROUP (hidden by default)
+  const cutawayBuilt = buildPlanetaryCutawayGroup(generator, surfaceMaps.albedoTex, profile);
+  const cutawayGroup = cutawayBuilt.group;
+  rootGroup.add(cutawayGroup);
+  disposables.push(...cutawayBuilt.disposables);
 
   // 3. VOLUMETRIC-FEEL SUN-SHADED CUMULUS CLOUDS + HIGH-ALTITUDE CIRRUS LAYER
   const cloudTex = createProceduralCloudTexture(
@@ -1173,7 +1288,7 @@ export function buildProceduralPlanet(
     const isDiscovered = discoveredFeatureIds.has(feat.id);
     const sample = generator.sampleDirection(feat.direction[0], feat.direction[1], feat.direction[2]);
     const surfOffset = sample.isLand ? computeTerrainRadialOffset(sample, params) : 0.004;
-    const anchorRadius = radius + surfOffset;
+    const anchorRadius = computeOblateBaseRadius(sample.ny, params, flattening) + surfOffset;
 
     const marker = new THREE.Group();
     normalVec.set(feat.direction[0], feat.direction[1], feat.direction[2]).normalize();
@@ -1336,6 +1451,9 @@ export function buildProceduralPlanet(
     terrainUniforms,
     oceanMesh,
     oceanMaterial,
+    overlayMesh,
+    overlayMaterial,
+    cutawayGroup,
     cloudMesh,
     cloudMaterial,
     cirrusCloudMesh,
@@ -1370,7 +1488,7 @@ export function applyLocalSculptToPlanetMesh(
   const [cx, cy, cz] = latLonToDirection(centerCoords.lat, centerCoords.lon);
   const cosCutoff = Math.cos(((radiusDeg * 1.48) * Math.PI) / 180);
   const params = generator.params;
-  const radius = params.radius;
+  const flattening = generator.getPhysicsProfile().flattening;
 
   let updatedVertices = 0;
   for (let i = 0; i < posAttr.count; i++) {
@@ -1385,8 +1503,9 @@ export function applyLocalSculptToPlanetMesh(
     if (nx * cx + ny * cy + nz * cz < cosCutoff) continue;
 
     const sample = generator.sampleDirection(nx, ny, nz);
+    const oblateR = computeOblateBaseRadius(sample.ny, params, flattening);
     const disp = computeTerrainRadialOffset(sample, params);
-    const r = radius + disp;
+    const r = oblateR + disp;
     posAttr.setXYZ(i, sample.nx * r, sample.ny * r, sample.nz * r);
     updatedVertices++;
   }

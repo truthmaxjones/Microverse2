@@ -1,4 +1,5 @@
 import type { BiomeType, GeoCoordinates } from './game';
+import type { MaterialPhysicsSpec, PlanetaryEarthState } from './planetary';
 
 export type SeasonName = 'Spring' | 'Summer' | 'Autumn' | 'Winter';
 
@@ -841,6 +842,8 @@ export interface MaterialRecord {
   scarcity: number; // 0..100 (higher = rarer)
   stockpile: number;
   description: string;
+  /** Operation 6 operational engineering material physics */
+  physicsSpec?: MaterialPhysicsSpec;
 }
 
 export type EngineeringDiscipline =
@@ -1185,4 +1188,6 @@ export interface LivingUniverseState {
   prototypeProjects?: PrototypeProjectRecord[];
   directDirectives?: PlayerDirectDirective[];
   simTelemetry?: SimulationScheduleTelemetry;
+  /** Operation 6 planetary Earth-realism state (physics, aquifers, deposits, overlays) */
+  earthState?: PlanetaryEarthState;
 }
