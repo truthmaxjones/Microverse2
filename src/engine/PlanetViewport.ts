@@ -191,6 +191,7 @@ export class PlanetViewport {
   private frameCounter = 0;
   private frameId = 0;
   private disposed = false;
+  private contextLost = false;
   private solarEmitAccum = 0;
   private adaptiveRenderScale = 1.0;
   private adaptiveQualityState: AdaptiveQualityState = 'nominal';
@@ -410,7 +411,7 @@ export class PlanetViewport {
     this.screenMode = mode;
     this.cameraFlyLocalDir = null;
     this.cameraController.cancelAll();
-    if (mode === 'title') {
+    if (mode === 'title' || mode === 'new_game') {
       this.desiredLookAt.set(-1.45, -0.05, 0);
       this.cameraFlyTarget = new THREE.Vector3(0.3, 1.05, 7.6);
       this.cameraController.enabled = false;
@@ -568,13 +569,13 @@ export class PlanetViewport {
       ...(solarTimeHours !== undefined ? { solarTimeHours } : {}),
     };
     if (this.planetArtifacts) {
-      this.planetArtifacts.cloudMesh.visible = this.envState.showClouds;
+      this.planetArtifacts.cloudMesh.visible = !this.cutawayActive && this.envState.showClouds;
       if (this.planetArtifacts.cirrusCloudMesh) {
-        this.planetArtifacts.cirrusCloudMesh.visible = this.envState.showClouds;
+        this.planetArtifacts.cirrusCloudMesh.visible = !this.cutawayActive && this.envState.showClouds;
       }
       this.planetArtifacts.atmosphereOuterMesh.visible = this.envState.showAtmosphere;
       this.planetArtifacts.atmosphereInnerMesh.visible = this.envState.showAtmosphere;
-      this.planetArtifacts.beaconGroup.visible = this.envState.showMarkers;
+      this.planetArtifacts.beaconGroup.visible = !this.cutawayActive && this.envState.showMarkers;
     }
     if (this.livingArtifacts) {
       this.livingArtifacts.weatherGroup.visible = this.envState.showClouds;
@@ -909,13 +910,19 @@ export class PlanetViewport {
   private disposeFoundingTransport(): void {
     if (this.foundingTransportGroup) {
       this.foundingTransportGroup.parent?.remove(this.foundingTransportGroup);
+      const uniqueMaterials = new Set<THREE.Material>();
       this.foundingTransportGroup.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           object.geometry.dispose();
           const materials = Array.isArray(object.material) ? object.material : [object.material];
-          materials.forEach((material) => material.dispose());
+          for (const material of materials) {
+            uniqueMaterials.add(material);
+          }
         }
       });
+      for (const material of uniqueMaterials) {
+        material.dispose();
+      }
     }
     if (this.foundingTransportHitTarget && this.livingArtifacts) {
       this.livingArtifacts.actorHitTargets = this.livingArtifacts.actorHitTargets.filter(
@@ -1113,11 +1120,40 @@ export class PlanetViewport {
 
   private readonly onWebglContextLost = (event: Event): void => {
     event.preventDefault();
+    this.contextLost = true;
+    cancelAnimationFrame(this.frameId);
+    clearTimeout(this.frameId);
+    this.keysHeld.clear();
+    this.cameraController.cancelAll();
     this.callbacks.onContextLost?.();
   };
 
   private readonly onWebglContextRestored = (): void => {
+    if (this.disposed) return;
+    try {
+      if (this.envRenderTarget) {
+        this.envRenderTarget.dispose();
+        this.envRenderTarget = null;
+      }
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.envRenderTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      this.scene.environment = this.envRenderTarget.texture;
+      pmrem.dispose();
+
+      const rect = this.container.getBoundingClientRect();
+      const width = Math.max(1, Math.round(rect.width || window.innerWidth));
+      const height = Math.max(1, Math.round(rect.height || window.innerHeight));
+      this.rebuildPostProcessing(width, height);
+      this.rebuildStarField();
+      this.rebuildPlanet();
+      this.renderer.shadowMap.needsUpdate = true;
+    } catch (err) {
+      console.error('Error restoring WebGL scene after context loss:', err);
+    }
+    this.contextLost = false;
+    this.lastTimeMs = performance.now();
     this.callbacks.onContextRestored?.();
+    this.tick();
   };
 
   private readonly onContextMenu = (e: MouseEvent): void => {
@@ -1335,10 +1371,11 @@ export class PlanetViewport {
   }
 
   private handleResize(): void {
-    if (this.disposed) return;
+    if (this.disposed || this.contextLost) return;
     const rect = this.container.getBoundingClientRect();
     const width = Math.max(1, Math.round(rect.width || window.innerWidth));
     const height = Math.max(1, Math.round(rect.height || window.innerHeight));
+    if (width < 2 || height < 2) return;
     if (width === this.lastViewportW && height === this.lastViewportH) return;
     this.lastViewportW = width;
     this.lastViewportH = height;
@@ -1351,11 +1388,6 @@ export class PlanetViewport {
     }
     if (this.bloomPass) {
       this.bloomPass.resolution.set(width, height);
-    }
-    if (this.composer && !this.isSoftwareGl) {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
     }
   }
 
@@ -1384,7 +1416,7 @@ export class PlanetViewport {
   }
 
   private readonly tick = (): void => {
-    if (this.disposed) return;
+    if (this.disposed || this.contextLost) return;
 
     const now = performance.now();
     const rawFrameMs = Math.max(0.5, now - this.lastTimeMs);
@@ -1585,10 +1617,14 @@ export class PlanetViewport {
       this.renderer.shadowMap.needsUpdate = true;
     }
 
-    if (this.composer) {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
+    try {
+      if (this.composer) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
+    } catch (err) {
+      console.error('Recovered from transient WebGL frame render error:', err);
     }
 
     const frameEnd = performance.now();
@@ -1691,6 +1727,7 @@ export class PlanetViewport {
       this.activeOverlayTex.dispose();
       this.activeOverlayTex = null;
     }
+    this.disposeFoundingTransport();
     this.disposeLivingLayer();
     if (this.planetArtifacts) {
       for (const d of this.planetArtifacts.disposables) d.dispose();

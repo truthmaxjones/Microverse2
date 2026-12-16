@@ -14,6 +14,7 @@ import type {
 } from './types/game';
 import type {
   CivilizationControlMode,
+  ConstructionBuildingKind,
   FunctionalSpeciesId,
   GuidancePriority,
   HabitatInterventionKind,
@@ -38,10 +39,12 @@ import {
   executeDirectAllocation,
   interactWithWildling,
   introduceCompatibleSpecies,
+  proposeRegionalConstructionAction,
   setCivilizationControlMode,
   setGuidancePriority,
   setPlanetOverlayPreference,
   stepLivingUniverse,
+  studyWildlingCompatibilityAction,
   toggleGeologicalAlerts,
   undoLastHabitatSculpt,
 } from './simulation/livingUniverseEngine';
@@ -80,17 +83,46 @@ function loadInitialState(): { saveData: SaveData; hasExistingSave: boolean } {
   return { saveData: createInitialSaveData(), hasExistingSave: false };
 }
 
+const SESSION_SCREEN_KEY = 'microverse_active_session_screen_v1';
+
 function shouldAutostart(): boolean {
   if (typeof window === 'undefined') return false;
   const params = new URLSearchParams(window.location.search);
   return params.get('autostart') === '1';
 }
 
+function readInitialScreen(hasExistingSave: boolean): AppScreen {
+  if (shouldAutostart()) return 'explore';
+  if (typeof window !== 'undefined' && hasExistingSave) {
+    try {
+      if (window.sessionStorage.getItem(SESSION_SCREEN_KEY) === 'explore') {
+        return 'explore';
+      }
+    } catch {
+      // Ignore restricted sessionStorage contexts
+    }
+  }
+  return 'title';
+}
+
+function persistSessionScreen(next: AppScreen): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (next === 'explore') {
+      window.sessionStorage.setItem(SESSION_SCREEN_KEY, 'explore');
+    } else if (next === 'title') {
+      window.sessionStorage.removeItem(SESSION_SCREEN_KEY);
+    }
+  } catch {
+    // Ignore restricted sessionStorage contexts
+  }
+}
+
 export default function App() {
   const initial = useMemo(() => loadInitialState(), []);
   const [saveData, setSaveData] = useState<SaveData>(initial.saveData);
   const [hasExistingSave, setHasExistingSave] = useState<boolean>(initial.hasExistingSave);
-  const [screen, setScreen] = useState<AppScreen>(() => (shouldAutostart() ? 'explore' : 'title'));
+  const [screen, setScreen] = useState<AppScreen>(() => readInitialScreen(initial.hasExistingSave));
   const [journalOpen, setJournalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [livingDrawerOpen, setLivingDrawerOpen] = useState(false);
@@ -175,12 +207,29 @@ export default function App() {
     [followedWildlingId, saveData.livingUniverse.wildlings],
   );
 
-  // Sync game state to document.body.dataset.state for predictable transitions & QA
+  // Sync game state to document.body.dataset.state & sessionStorage so mobile tab reloads resume cleanly
   useEffect(() => {
     const bodyState =
       screen === 'title' ? 'title' : screen === 'universe' ? 'universe' : 'playing';
     document.body.dataset.state = bodyState;
+    persistSessionScreen(screen);
   }, [screen]);
+
+  // Flush save immediately if the tab is backgrounded or discarded by mobile OS
+  useEffect(() => {
+    const flushSave = () => {
+      saveManager.save(saveDataRef.current);
+    };
+    const onVisibility = () => {
+      if (document.hidden) flushSave();
+    };
+    window.addEventListener('pagehide', flushSave);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushSave);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   // Track native fullscreen and mobile orientation state
   useEffect(() => {
@@ -298,7 +347,7 @@ export default function App() {
     if (savedOverlay !== 'natural') {
       viewport.setPlanetOverlayMode(savedOverlay);
     }
-    viewport.setScreenMode(shouldAutostart() ? 'explore' : 'title');
+    viewport.setScreenMode(readInitialScreen(initial.hasExistingSave));
     setScaleTelemetry(viewport.getScaleTelemetry());
     setDiagnostics(viewport.getDiagnostics());
 
@@ -338,34 +387,38 @@ export default function App() {
     const timer = window.setInterval(() => {
       const current = saveDataRef.current;
       if (current.livingUniverse.paused) return;
-      const gen = generatorRef.current;
-      const deltaHours = 0.25 * current.livingUniverse.timeScale;
-      const focusCoords = viewportRef.current?.getCameraFocusCoords() ?? null;
-      const simStart = performance.now();
-      const nextLiving = stepLivingUniverse(current.livingUniverse, gen, deltaHours, {
-        focusCoords,
-        followedWildlingId: followedWildlingIdRef.current,
-      });
-      const simMs = Math.max(0, performance.now() - simStart);
-      const tel = nextLiving.simTelemetry;
-      viewportRef.current?.recordSimMetrics(
-        simMs,
-        tel?.nearbyCount ?? nextLiving.wildlings.length,
-        tel?.distantCount ?? 0,
-        tel?.remoteCount ?? 0,
-      );
-      const nextSave: SaveData = {
-        ...current,
-        livingUniverse: nextLiving,
-        progress: {
-          ...current.progress,
-          playtimeSeconds: current.progress.playtimeSeconds + 1,
-        },
-      };
-      setSaveData(nextSave);
-      simTickCounterRef.current += 1;
-      if (simTickCounterRef.current % 15 === 0) {
-        saveManager.save(nextSave);
+      try {
+        const gen = generatorRef.current;
+        const deltaHours = 0.25 * current.livingUniverse.timeScale;
+        const focusCoords = viewportRef.current?.getCameraFocusCoords() ?? null;
+        const simStart = performance.now();
+        const nextLiving = stepLivingUniverse(current.livingUniverse, gen, deltaHours, {
+          focusCoords,
+          followedWildlingId: followedWildlingIdRef.current,
+        });
+        const simMs = Math.max(0, performance.now() - simStart);
+        const tel = nextLiving.simTelemetry;
+        viewportRef.current?.recordSimMetrics(
+          simMs,
+          tel?.nearbyCount ?? nextLiving.wildlings.length,
+          tel?.distantCount ?? 0,
+          tel?.remoteCount ?? 0,
+        );
+        const nextSave: SaveData = {
+          ...current,
+          livingUniverse: nextLiving,
+          progress: {
+            ...current.progress,
+            playtimeSeconds: current.progress.playtimeSeconds + 1,
+          },
+        };
+        setSaveData(nextSave);
+        simTickCounterRef.current += 1;
+        if (simTickCounterRef.current % 15 === 0) {
+          saveManager.save(nextSave);
+        }
+      } catch (err) {
+        console.error('Recovered from transient Living Universe simulation tick error:', err);
       }
     }, 1000);
     return () => window.clearInterval(timer);
@@ -413,22 +466,125 @@ export default function App() {
     envState.showMarkers,
   ]);
 
+  // Guard accidental Android edge-swipe / browser Back button from booting the player out of active play
+  const uiOverlayStateRef = useRef({
+    screen,
+    planetScienceOpen,
+    livingDrawerOpen,
+    journalOpen,
+    settingsOpen,
+    sculptModeActive,
+    underwaterActive: scaleTelemetry.underwaterActive,
+    cutawayActive: scaleTelemetry.cutawayActive,
+  });
+  uiOverlayStateRef.current = {
+    screen,
+    planetScienceOpen,
+    livingDrawerOpen,
+    journalOpen,
+    settingsOpen,
+    sculptModeActive,
+    underwaterActive: scaleTelemetry.underwaterActive,
+    cutawayActive: scaleTelemetry.cutawayActive,
+  };
+
+  useEffect(() => {
+    if (screen === 'title') return;
+    try {
+      if (!window.history.state?.mvGuard) {
+        window.history.pushState({ mvGuard: true }, '');
+      }
+    } catch {
+      // Ignore restricted iframe history policies
+    }
+
+    const onPopState = () => {
+      const s = uiOverlayStateRef.current;
+      let consumed = false;
+      if (s.planetScienceOpen) {
+        setPlanetScienceOpen(false);
+        consumed = true;
+      } else if (s.livingDrawerOpen) {
+        setLivingDrawerOpen(false);
+        consumed = true;
+      } else if (s.journalOpen) {
+        setJournalOpen(false);
+        consumed = true;
+      } else if (s.settingsOpen) {
+        setSettingsOpen(false);
+        consumed = true;
+      } else if (s.sculptModeActive) {
+        setSculptModeActive(false);
+        consumed = true;
+      } else if (s.underwaterActive) {
+        viewportRef.current?.exitUnderwaterView();
+        consumed = true;
+      } else if (s.cutawayActive) {
+        viewportRef.current?.setCutawayMode(false);
+        consumed = true;
+      } else if (s.screen === 'new_game' || s.screen === 'universe') {
+        setScreen('title');
+        return;
+      } else if (s.screen === 'explore') {
+        // Absorb accidental edge-swipe back while orbiting the 3D globe so player isn't booted to Home
+        consumed = true;
+      }
+      if (consumed) {
+        try {
+          window.history.pushState({ mvGuard: true }, '');
+        } catch {
+          // Ignore restricted iframe history policies
+        }
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [screen]);
+
   const openNewGame = useCallback(() => {
     audioManager.playUiTap(1.08);
     setScreen('new_game');
   }, []);
 
-  const startNewGame = useCallback((name: string, seed: string, startingCoords: GeoCoordinates) => {
-    const next = createInitialSaveData({ name, seed, archetype: 'temperate_genesis' }, saveDataRef.current.graphicsPreset, startingCoords);
-    persistState(next);
-    setSelectedRegion(null);
-    setRecentDiscovery(null);
-    setLivingDrawerOpen(false);
-    setScreen('explore');
-    audioManager.startOrbitalAmbience();
-    audioManager.playUiTap(1.12);
-    if (window.innerWidth <= 1024 || 'ontouchstart' in window) void requestFullscreenLandscape();
-  }, [persistState]);
+  const startNewGame = useCallback(
+    (name: string, seed: string, startingCoords: GeoCoordinates) => {
+      const next = createInitialSaveData(
+        { name, seed, archetype: 'temperate_genesis' },
+        saveDataRef.current.graphicsPreset,
+        startingCoords,
+      );
+      setSelectedRegion(null);
+      setRecentDiscovery(null);
+      setScanStatusMessage(null);
+      setFollowedWildlingId(null);
+      setSculptModeActive(false);
+      setLivingDrawerOpen(false);
+      setPlanetScienceOpen(false);
+      setJournalOpen(false);
+      setSettingsOpen(false);
+      if (viewportRef.current) {
+        viewportRef.current.exitUnderwaterView();
+        viewportRef.current.setCutawayMode(false);
+        viewportRef.current.setFollowedWildling(null);
+        viewportRef.current.setSelectionMarker(null);
+        viewportRef.current.setPlanetOverlayMode('natural');
+        viewportRef.current.updatePlanet(next.genesisParams, []);
+        viewportRef.current.setLivingUniverseState(next.livingUniverse);
+        setDiagnostics(viewportRef.current.getDiagnostics());
+      }
+      persistState(next);
+      setScreen('explore');
+      // Fly camera smoothly toward the chosen founding landing site on the newly generated globe
+      window.setTimeout(() => {
+        viewportRef.current?.flyToCoordinates(next.livingUniverse.settlement.coords, 4.4);
+      }, 60);
+      audioManager.startOrbitalAmbience();
+      audioManager.playUiTap(1.12);
+      if (window.innerWidth <= 1024 || 'ontouchstart' in window) void requestFullscreenLandscape();
+    },
+    [persistState],
+  );
 
   const enterGenesis = useCallback(() => {
     audioManager.startOrbitalAmbience();
@@ -917,6 +1073,33 @@ export default function App() {
     persistState({ ...current, livingUniverse: nextState });
   }, [persistState]);
 
+  const handleProposeConstruction = useCallback(
+    (kind: ConstructionBuildingKind, regionId: string) => {
+      audioManager.playUiTap(1.08);
+      const current = saveDataRef.current;
+      const res = proposeRegionalConstructionAction(
+        current.livingUniverse,
+        generatorRef.current,
+        kind,
+        regionId,
+      );
+      setLivingActionFeedback(res.feedback);
+      persistState({ ...current, livingUniverse: res.nextState });
+    },
+    [persistState],
+  );
+
+  const handleStudySpeciesCompatibility = useCallback(
+    (speciesId: FunctionalSpeciesId) => {
+      audioManager.playUiTap(1.04);
+      const current = saveDataRef.current;
+      const res = studyWildlingCompatibilityAction(current.livingUniverse, speciesId);
+      setLivingActionFeedback(res.feedback);
+      persistState({ ...current, livingUniverse: res.nextState });
+    },
+    [persistState],
+  );
+
   const handleSetOverlayMode = useCallback(
     (mode: PlanetOverlayMode) => {
       audioManager.playUiTap(1.04);
@@ -1020,7 +1203,8 @@ export default function App() {
 
       {screen === 'title' && (
         <TitleScreen
-          hasSavedProgress={hasExistingSave && saveData.discoveries.length > 0}
+          planetName={saveData.genesisParams.name}
+          hasSavedProgress={hasExistingSave}
           discoveredCount={saveData.discoveries.length}
           totalFeatures={allFeatures.length}
           seed={saveData.genesisParams.seed}
@@ -1213,6 +1397,8 @@ export default function App() {
           onDirectAllocation={handleDirectAllocation}
           onAssignDirectTask={handleAssignDirectTask}
           onConveneCouncil={handleConveneCouncil}
+          onProposeConstruction={handleProposeConstruction}
+          onStudySpeciesCompatibility={handleStudySpeciesCompatibility}
         />
       )}
 

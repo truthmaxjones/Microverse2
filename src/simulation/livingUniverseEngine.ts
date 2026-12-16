@@ -68,6 +68,24 @@ import {
   toggleGeologicalAlertsInState,
 } from '../planetary/planetaryIntegration';
 import { MATERIAL_PHYSICS_LIBRARY } from '../planetary/resourceGeology';
+import {
+  createTenFoundersAndGenealogy,
+  hydrateOp8StateForLegacySave,
+  stepHomiePopulationAndGenetics,
+  studyWildlingHybridCompatibility,
+} from './homieGenetics';
+import {
+  createInitialCulturalTraditions,
+  stepHomieAutonomousIntelligence,
+} from './homieIntelligence';
+import {
+  createInitialConstructionProjects,
+  createUndergroundConstructionFoundation,
+  getCompletedConstructionBonuses,
+  proposeConstructionProject,
+  stepLivingConstruction,
+} from './livingConstruction';
+import type { ConstructionBuildingKind } from '../types/livingUniverse';
 
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
@@ -255,13 +273,30 @@ export function createInitialLivingUniverse(
   const environment = createInitialEnvironmentState(seed);
   const wildlings = spawnInitialWildlings(generator, anchor, 4);
   const foodWeb = createInitialFoodWeb(generator, wildlings);
-  const { settlement: rawSettlement, homies: rawHomies } = createInitialSettlementAndHomies(
+  const { settlement: rawSettlement } = createInitialSettlementAndHomies(
     generator,
     anchor,
     seed,
   );
   const settlement = hydrateSettlementForOp5(rawSettlement);
-  const homies = rawHomies.map((h, idx) => hydrateHomieForOp5({ ...h, sex: idx < 3 ? 'male' : 'female' }, settlement, rawHomies));
+  // Operation 8: 10 Original Founders (5M/5F) — 1 special original pair at selected site + 4 couples across 4 distinct habitable regions
+  const op8Init = createTenFoundersAndGenealogy(generator, anchor, settlement);
+  const culturalTraditions = createInitialCulturalTraditions(
+    op8Init.regionalCommunities,
+    op8Init.homies,
+  );
+  const regionalCommunities = op8Init.regionalCommunities.map((reg) => ({
+    ...reg,
+    traditionIds: culturalTraditions.filter((t) => t.regionId === reg.id).map((t) => t.id),
+  }));
+  const homies = op8Init.homies.map((h) => ({
+    ...h,
+    culturalTraditionIds: culturalTraditions
+      .filter((t) => t.adopterIds.includes(h.id))
+      .map((t) => t.id),
+  }));
+  settlement.populationCount = homies.length;
+
   const organizations = createInitialOrganizationsOp5(homies, settlement, 1);
   for (const h of homies) {
     const org = organizations.find((o) => o.memberIds.includes(h.id));
@@ -271,6 +306,13 @@ export function createInitialLivingUniverse(
     ...m,
     physicsSpec: MATERIAL_PHYSICS_LIBRARY[m.id] ?? m.physicsSpec,
   }));
+  const constructionProjects = createInitialConstructionProjects(
+    generator,
+    regionalCommunities,
+    homies,
+    materials,
+  );
+  const undergroundFoundation = createUndergroundConstructionFoundation();
   const earthState = createInitialPlanetaryEarthState(generator, anchor, 1);
   const knowledge = createInitialKnowledge().map((k) => ({
     ...k,
@@ -279,6 +321,10 @@ export function createInitialLivingUniverse(
     appliedByNames: [],
     improvedByNames: [],
     taughtCount: Math.max(0, k.contributorIds.length - 1),
+    learnerIds: [...k.contributorIds],
+    adoptingRegionIds: ['reg-origin-01'],
+    derivativeIds: [],
+    experimentLog: [],
   }));
   const baseEconomy = createInitialEconomy();
   const economy: EconomyState = {
@@ -290,6 +336,7 @@ export function createInitialLivingUniverse(
   const council = electCommunityCouncil(homies, settlement, economy, 1);
   const spaceProgram = createInitialSpaceProgram();
 
+  const primaryRegion = regionalCommunities[0];
   const chronicle: ChronicleEvent[] = [
     {
       id: 'chr-init-transport',
@@ -297,8 +344,8 @@ export function createInitialLivingUniverse(
       hour: 10.0,
       season: 'Spring',
       category: 'society',
-      title: 'The Founders Arrive by Transport',
-      detail: 'Six founding Homies—three male and three female—landed together. Their transport remains at the landing site as the first shared shelter and source of early infrastructure.',
+      title: 'Ten Original Founders Arrive Across Five Regions',
+      detail: `Orin & Sera (First Dawn Lineage) touched down at ${primaryRegion?.regionLabel ?? 'Verdant Haven'} aboard ${primaryRegion?.transportArrival.vehicleName ?? 'Pioneer Pod Aurora-1'}, while four companion expedition couples landed across four distinct habitable regions—including cold-adapted lineages in the cooler highlands.`,
       actors: homies.map((h) => h.name),
     },
     {
@@ -307,8 +354,8 @@ export function createInitialLivingUniverse(
       hour: 10.5,
       season: 'Spring',
       category: 'society',
-      title: 'Verdant Haven Founded',
-      detail: `Six autonomous Homies established Verdant Haven at ${Math.abs(anchor.lat).toFixed(1)}°${anchor.lat >= 0 ? 'N' : 'S'}, ${Math.abs(anchor.lon).toFixed(1)}°${anchor.lon >= 0 ? 'E' : 'W'} with five cooperative workplaces and a community council coordinated by ${council.coordinatorName}.`,
+      title: 'Verdant Haven & Regional Hearths Founded',
+      detail: `Ten autonomous Homies (5 male, 5 female) established Verdant Haven at ${Math.abs(anchor.lat).toFixed(1)}°${anchor.lat >= 0 ? 'N' : 'S'}, ${Math.abs(anchor.lon).toFixed(1)}°${anchor.lon >= 0 ? 'E' : 'W'} and four companion camps with five cooperative workplaces and a community council coordinated by ${council.coordinatorName}.`,
       actors: homies.map((h) => h.name),
     },
     {
@@ -328,11 +375,13 @@ export function createInitialLivingUniverse(
     seed,
     foundingArrival: {
       method: 'transport',
-      vehicleName: 'Founders’ Landing Craft',
+      vehicleName: primaryRegion?.transportArrival.vehicleName ?? 'Pioneer Pod Aurora-1',
       status: 'operational',
       landedDay: 1,
       coords: { ...anchor },
-      history: 'The six founding Homies arrived together aboard the Founders’ Landing Craft. The vessel remains at the landing site as their first shared shelter, workshop, and source of recoverable materials.',
+      history:
+        primaryRegion?.transportArrival.history ??
+        'The primary founding pair landed at Verdant Haven while four companion expedition shuttles established regional hearths across Genesis.',
     },
     paused: false,
     timeScale: 1,
@@ -360,6 +409,18 @@ export function createInitialLivingUniverse(
     prototypeProjects: [],
     directDirectives: [],
     earthState,
+    genealogyArchive: op8Init.genealogyArchive,
+    regionalCommunities,
+    hybridCompatibilityMatrix: op8Init.hybridCompatibilityMatrix,
+    culturalTraditions,
+    constructionProjects,
+    undergroundFoundation,
+    aiSchedulerStats: {
+      lastTickUpdatedAgents: homies.length,
+      totalLivingHomies: homies.length,
+      schedulerTierStride: 1,
+      lastTickCpuMs: 0,
+    },
   };
 }
 
@@ -584,6 +645,127 @@ export function stepLivingUniverse(
     );
   }
 
+  // 4.2. Operations 8, 9 & 10 — Living Population/Genetics, Living Construction & Autonomous Intelligence/Culture
+  const op8Hydrated =
+    state.genealogyArchive && state.regionalCommunities && state.hybridCompatibilityMatrix
+      ? {
+          homies: homiesResult.homies,
+          regionalCommunities: state.regionalCommunities,
+          genealogyArchive: state.genealogyArchive,
+          hybridCompatibilityMatrix: state.hybridCompatibilityMatrix,
+        }
+      : hydrateOp8StateForLegacySave({
+          homies: homiesResult.homies,
+          settlement: homiesResult.settlement,
+          generator,
+          seed: state.seed,
+          simDay: nextEnv.simDay,
+          existingArchive: state.genealogyArchive,
+          existingRegions: state.regionalCommunities,
+          existingMatrix: state.hybridCompatibilityMatrix,
+          foundingArrival: state.foundingArrival,
+        });
+
+  const existingProjects = Array.isArray(state.constructionProjects)
+    ? state.constructionProjects
+    : createInitialConstructionProjects(
+        generator,
+        op8Hydrated.regionalCommunities,
+        op8Hydrated.homies,
+        homiesResult.materials,
+      );
+  const existingTraditions =
+    Array.isArray(state.culturalTraditions) && state.culturalTraditions.length > 0
+      ? state.culturalTraditions
+      : createInitialCulturalTraditions(op8Hydrated.regionalCommunities, op8Hydrated.homies);
+  const undergroundFoundation =
+    state.undergroundFoundation ?? createUndergroundConstructionFoundation();
+
+  const preBuildBonuses = getCompletedConstructionBonuses(existingProjects);
+  const seasonTempOffsetC =
+    nextEnv.season === 'Winter'
+      ? -7
+      : nextEnv.season === 'Summer'
+        ? 5
+        : nextEnv.season === 'Autumn'
+          ? -2
+          : 1;
+
+  // Operation 8 step: aging, cold-weather adaptation, partnering, gestation/births, natural mortality, Genealogy Archive
+  const op8Step = stepHomiePopulationAndGenetics({
+    homies: op8Hydrated.homies,
+    regionalCommunities: op8Hydrated.regionalCommunities,
+    genealogyArchive: op8Hydrated.genealogyArchive,
+    hybridCompatibilityMatrix: op8Hydrated.hybridCompatibilityMatrix,
+    wildlings: nextWildlings,
+    simDay: nextEnv.simDay,
+    simHour: nextEnv.simHour,
+    seasonTempOffsetC,
+    stepHours: deltaSimHours,
+    seed: state.seed,
+    housingCapacity: 14 + preBuildBonuses.housingCapacityBonus,
+    foodReserve: state.economy.commodities.food.supply,
+  });
+
+  // Operation 10 step: real resource-consuming staged construction, worker roles, interruptions & durability
+  const op10Step = stepLivingConstruction({
+    projects: existingProjects,
+    homies: op8Step.homies,
+    materials: homiesResult.materials,
+    regionalCommunities: op8Step.regionalCommunities,
+    generator,
+    weather: settlementClimate.condition,
+    simDay: nextEnv.simDay,
+    simHour: nextEnv.simHour,
+    stepHours: deltaSimHours,
+    housingNeedHigh: op8Step.homies.length >= 12 + preBuildBonuses.housingCapacityBonus,
+    storageNeedHigh: existingProjects.filter((p) => p.kind === 'storage').length < 2,
+    foodNeedHigh: state.economy.commodities.food.supply < 36,
+    waterNeedHigh: state.economy.commodities.fresh_water.supply < 36,
+  });
+
+  // Operation 9 step: scalable utility AI, short/long-term memories, cultural inheritance & discovery experimentation
+  const op9Step = stepHomieAutonomousIntelligence({
+    homies: op10Step.homies,
+    regionalCommunities: op8Step.regionalCommunities,
+    culturalTraditions: existingTraditions,
+    knowledge: homiesResult.knowledge,
+    constructionProjects: op10Step.projects,
+    economy: op5Result.economy,
+    weather: settlementClimate.condition,
+    seasonTempOffsetC,
+    simDay: nextEnv.simDay,
+    simHour: nextEnv.simHour,
+    stepHours: deltaSimHours,
+    seed: state.seed,
+  });
+
+  const constructionBonuses = getCompletedConstructionBonuses(op10Step.projects);
+  for (const extraEv of [
+    ...op8Step.chronicleAdditions,
+    ...op10Step.chronicleAdditions,
+    ...op9Step.chronicleAdditions,
+  ]) {
+    chronicle = appendChronicle(
+      chronicle,
+      extraEv.day,
+      extraEv.hour,
+      nextEnv.season,
+      extraEv.category,
+      extraEv.title,
+      extraEv.detail,
+      extraEv.actors,
+    );
+  }
+
+  homiesResult.homies = op9Step.homies;
+  homiesResult.knowledge = op9Step.knowledge;
+  homiesResult.materials = op10Step.materials;
+  homiesResult.settlement = {
+    ...homiesResult.settlement,
+    populationCount: op9Step.homies.length,
+  };
+
   // 4.5. Step Operation 6 Planetary Earth Simulation (aquifers, soil fertility, sea-level drift, tectonic/flood events)
   const prevEarthState = hydratePlanetaryEarthState(
     state.earthState,
@@ -614,11 +796,12 @@ export function stepLivingUniverse(
     );
   }
 
-  // 5. Dynamic Supply-and-Demand Economy (weather + pollination + soil/aquifer realism + priorities + inventions)
-  const foodInvBonus = homiesResult.inventions.reduce(
-    (acc, i) => acc + (i.effect.foodOutputBonus ?? 0),
-    0,
-  );
+  // 5. Dynamic Supply-and-Demand Economy (weather + pollination + soil/aquifer realism + construction bonuses + priorities + inventions)
+  const foodInvBonus =
+    homiesResult.inventions.reduce((acc, i) => acc + (i.effect.foodOutputBonus ?? 0), 0) +
+    constructionBonuses.foodOutputBonus;
+  const waterConstBonus = constructionBonuses.waterOutputBonus;
+  const craftConstBonus = constructionBonuses.craftSpeedBonus;
   const healthInvBonus = homiesResult.inventions.reduce(
     (acc, i) => acc + (i.effect.healthBonus ?? 0),
     0,
@@ -656,12 +839,18 @@ export function stepLivingUniverse(
       priorityFoodMult *
       (1 + foodInvBonus / 100),
     fresh_water:
-      22 * aquiferWaterMult * (settlementClimate.condition === 'drought' ? 0.76 : 1.08),
+      22 *
+      aquiferWaterMult *
+      (settlementClimate.condition === 'drought' ? 0.76 : 1.08) *
+      (1 + waterConstBonus / 100),
     timber: 14 * (regionalFloraBiomass / 78),
     silicate_ore: 8 * (state.economy.guidancePriority === 'science_materials' ? 1.26 : 1.0),
     bio_fiber: 4 + nextWildlings.filter((w) => w.shedBioFiberReady).length * 0.9,
     medicinal_herbs: 9 * (settlementClimate.vegetationVitality / 75),
-    crafted_tools: 6 * (1 + homiesResult.inventions.length * 0.2) * priorityTradeMult,
+    crafted_tools:
+      6 *
+      (1 + homiesResult.inventions.length * 0.2 + craftConstBonus / 100) *
+      priorityTradeMult,
   };
 
   let avgPriceRatio = 0;
@@ -802,6 +991,16 @@ export function stepLivingUniverse(
     prototypeProjects: op5Result.prototypeProjects,
     directDirectives: op5Result.directDirectives,
     earthState: earthStep.next,
+    genealogyArchive: op8Step.genealogyArchive,
+    regionalCommunities: op8Step.regionalCommunities.map((reg) => ({
+      ...reg,
+      traditionIds: op9Step.culturalTraditions.filter((t) => t.regionId === reg.id).map((t) => t.id),
+    })),
+    hybridCompatibilityMatrix: op8Step.hybridCompatibilityMatrix,
+    culturalTraditions: op9Step.culturalTraditions,
+    constructionProjects: op10Step.projects,
+    undergroundFoundation,
+    aiSchedulerStats: op9Step.aiSchedulerStats,
     simTelemetry: {
       nearbyCount: wildlingStep.lodCounts.nearby,
       distantCount: wildlingStep.lodCounts.distant,
@@ -1458,4 +1657,110 @@ export function toggleGeologicalAlerts(
 ): LivingUniverseState {
   return toggleGeologicalAlertsInState(state, generator);
 }
+
+/**
+ * Operation 10: Proposes a real resource-consuming regional construction project.
+ */
+export function proposeRegionalConstructionAction(
+  state: LivingUniverseState,
+  generator: ProceduralPlanetGenerator,
+  kind: ConstructionBuildingKind,
+  regionId?: string,
+  customName?: string,
+): { nextState: LivingUniverseState; ok: boolean; feedback: string } {
+  const regions = state.regionalCommunities ?? [];
+  const region =
+    regions.find((r) => r.id === regionId) ??
+    regions[0] ?? {
+      id: 'reg-origin-01',
+      name: state.settlement.name,
+      regionLabel: state.settlement.name,
+      biome: state.settlement.biome,
+      coords: state.settlement.coords,
+      temperatureC: 17,
+      habitabilityIndex: 82,
+      isPrimaryHaven: true,
+      coldClimate: false,
+      founderIds: state.homies.map((h) => h.id),
+      memberIds: state.homies.map((h) => h.id),
+      traditionIds: [],
+      specialization: 'Primary Settlement',
+      transportArrival: {
+        vehicleName: 'Pioneer Pod Aurora-1',
+        landedDay: 1,
+        status: 'landed' as const,
+        coords: state.settlement.coords,
+        history: 'Founding landing craft.',
+      },
+    };
+  const proposer =
+    state.homies.find((h) => (h.regionId ?? 'reg-origin-01') === region.id && (h.lifeStage ?? 'adult') === 'adult') ??
+    state.homies[0];
+  if (!proposer) {
+    return { nextState: state, ok: false, feedback: 'No living Homie available to propose construction.' };
+  }
+
+  const existing = state.constructionProjects ?? [];
+  const project = proposeConstructionProject({
+    kind,
+    region,
+    proposer,
+    generator,
+    materials: state.materials,
+    simDay: state.environment.simDay,
+    existingProjects: existing,
+    customName,
+  });
+
+  const chronicle = appendChronicle(
+    state.chronicle,
+    state.environment.simDay,
+    state.environment.simHour,
+    state.environment.season,
+    'society',
+    `Construction Proposed: ${project.name}`,
+    `${proposer.name} surveyed a site at ${region.regionLabel} (slope ${project.siteEvaluation.slopeDeg}°, feasibility ${project.siteEvaluation.feasibilityScore}/100) for ${project.name}.`,
+    [proposer.name],
+  );
+
+  return {
+    nextState: {
+      ...state,
+      constructionProjects: [...existing, project],
+      chronicle,
+    },
+    ok: true,
+    feedback: `Proposed ${project.name} at ${region.regionLabel} — requires real materials and labor to build.`,
+  };
+}
+
+/**
+ * Operation 8: Dispatches a Homie naturalist/medic to study Wildling hybrid compatibility scientifically.
+ */
+export function studyWildlingCompatibilityAction(
+  state: LivingUniverseState,
+  speciesId: FunctionalSpeciesId,
+): { nextState: LivingUniverseState; ok: boolean; feedback: string } {
+  const matrix = state.hybridCompatibilityMatrix ?? [];
+  const researcher =
+    state.homies.find((h) => h.specialty === 'medic' || h.specialty === 'naturalist' || h.specialty === 'scientist') ??
+    state.homies[0];
+  if (!researcher || matrix.length === 0) {
+    return { nextState: state, ok: false, feedback: 'No researcher available.' };
+  }
+
+  const nextMatrix = studyWildlingHybridCompatibility(matrix, speciesId, researcher.id);
+  const updated = nextMatrix.find((m) => m.speciesId === speciesId);
+  return {
+    nextState: {
+      ...state,
+      hybridCompatibilityMatrix: nextMatrix,
+    },
+    ok: true,
+    feedback: updated
+      ? `${researcher.name} documented ${updated.speciesName}: ${updated.compatibility.replace(/_/g, ' ')}.`
+      : 'Compatibility study logged.',
+  };
+}
+
 

@@ -81,19 +81,26 @@ export function buildIndividualHomie(
   disposables: Array<{ dispose: () => void }>,
 ): HomieRigHandles {
   const hash = hashSeedString(`${homie.id}:${homie.name}`) >>> 0;
-  const appearance = FOUNDER_APPEARANCE[homie.id] ?? {
+  const fallbackAppearance = FOUNDER_APPEARANCE[homie.id] ?? {
     skin: '#e0b494',
     hair: '#3f2e24',
     eye: '#3c5a8a',
     hairStyle: ((hash >>> 8) % 6) as 0 | 1 | 2 | 3 | 4 | 5,
     apronHex: '#334155',
   };
+  const appearance = {
+    ...fallbackAppearance,
+    skin: homie.phenotype?.skinHex ?? fallbackAppearance.skin,
+    hair: homie.phenotype?.hairHex ?? fallbackAppearance.hair,
+    eye: homie.phenotype?.eyeHex ?? fallbackAppearance.eye,
+    apronHex: homie.phenotype?.coldAdapted ? '#cbd5e1' : fallbackAppearance.apronHex,
+  };
 
   const group = new THREE.Group();
   group.name = `homie-${homie.id}`;
 
-  const heightScale = 0.96 + ((hash % 11) / 100);
-  const buildScale = 0.95 + (((hash >>> 4) % 10) / 100);
+  const heightScale = homie.phenotype?.heightScale ?? (0.96 + ((hash % 11) / 100));
+  const buildScale = homie.phenotype?.buildScale ?? (0.95 + (((hash >>> 4) % 10) / 100));
 
   // Untextured matte/glossy StandardMaterials so batchRigidHierarchy merges each pivot into 1-2 vertex-colored draw calls!
   const tunicMat = new THREE.MeshStandardMaterial({
@@ -102,7 +109,7 @@ export function buildIndividualHomie(
     metalness: 0.04,
   });
   const accentMat = new THREE.MeshStandardMaterial({
-    color: homie.accentColorHex,
+    color: homie.phenotype?.coldAdapted ? '#bae6fd' : homie.accentColorHex,
     roughness: 0.62,
     metalness: 0.06,
   });
@@ -112,7 +119,7 @@ export function buildIndividualHomie(
     metalness: 0.05,
   });
   const trouserMat = new THREE.MeshStandardMaterial({
-    color: '#2f3b4c',
+    color: homie.phenotype?.coldAdapted ? '#1e293b' : '#2f3b4c',
     roughness: 0.82,
     metalness: 0.04,
   });

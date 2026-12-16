@@ -323,7 +323,31 @@ export interface SaveDataV6 {
   };
 }
 
-export type SaveData = SaveDataV6;
+export interface SaveDataV7 {
+  schemaVersion: 7;
+  saveId: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+  activePlanetId: string;
+  genesisParams: PlanetGenerationParams;
+  discoveries: DiscoveryRecord[];
+  graphicsPreset: GraphicsPresetId;
+  audio: AudioSettings;
+  touchControls: TouchControlSettings;
+  progress: PlayerProgress;
+  livingUniverse: LivingUniverseState;
+  futureSystems?: {
+    wildlingLineagesCount?: number;
+    homieSettlementsCount?: number;
+    familyLineagesReady?: boolean;
+    earthRealismEnabled?: boolean;
+    livingCivilizationOps8To10?: boolean;
+    undergroundConstructionPrepared?: boolean;
+  };
+}
+
+export type SaveData = SaveDataV7;
+
 
 
 

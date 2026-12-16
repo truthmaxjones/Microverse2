@@ -1345,8 +1345,10 @@ export function stepOperation5Civilization(
       );
       if (!hasKnowledge) continue;
 
-      // Pick best skilled lead Homie
-      const sortedLeads = [...homies].sort(
+      // Pick best skilled lead Homie, preferring residents of Verdant Haven where the workshop sits
+      const havenResidents = homies.filter((h) => !h.regionId || h.regionId === 'reg-origin-01');
+      const leadPool = havenResidents.length > 0 ? havenResidents : homies;
+      const sortedLeads = [...leadPool].sort(
         (a, b) =>
           (b.skillDomains?.[recipe.requiredSkillDomain]?.level ?? 1) -
           (a.skillDomains?.[recipe.requiredSkillDomain]?.level ?? 1),
@@ -1702,10 +1704,22 @@ export function stepOperation5Civilization(
           nextReason = 'Living Knowledge Circle experimentation.';
         }
 
+        const isRegionalCamp = Boolean(h.regionId && h.regionId !== 'reg-origin-01');
         const targetCoords =
-          nextKind === 'observe_ecosystem' && wildlings.length > 0 && h.activeObservationCoords
+          nextKind === 'observe_ecosystem' && wildlings.length > 0 && h.activeObservationCoords && !isRegionalCamp
             ? h.activeObservationCoords
-            : resolveFacilityCoords(settlement, nextFac);
+            : isRegionalCamp
+              ? {
+                  lat: clamp(
+                    h.homeCoords.lat + ((nextFac.charCodeAt(4) % 5) - 2) * 0.28,
+                    -78,
+                    78,
+                  ),
+                  lon: wrapLongitude(
+                    h.homeCoords.lon + ((nextKind.charCodeAt(0) % 5) - 2) * 0.32,
+                  ),
+                }
+              : resolveFacilityCoords(settlement, nextFac);
 
         h.currentTask = {
           id: `task-${h.id}-${simDay}-${Math.round(simHour * 10)}-${nextKind}`,

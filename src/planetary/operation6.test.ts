@@ -208,16 +208,16 @@ describe('Operation 6 — Earth Realism: Planetary Scale, Anatomy, Geography & P
     assert.ok(stepped.earthState!.waterCycle.havenCropSuitabilityPct >= 18);
   });
 
-  it('persists Save Schema v6 round-trip and losslessly migrates v5 saves to v6', () => {
-    assert.equal(SAVE_SCHEMA_VERSION, 6);
+  it('persists Save Schema v7 round-trip and losslessly migrates v5 saves to v7', () => {
+    assert.equal(SAVE_SCHEMA_VERSION, 7);
     const storage = new MemoryStorageAdapter();
     const mgr = new SaveManager(storage);
 
     const initialSave = createInitialSaveData();
-    assert.equal(initialSave.schemaVersion, 6);
+    assert.equal(initialSave.schemaVersion, 7);
     assert.ok(initialSave.livingUniverse.earthState);
 
-    // Toggle overlay preference and verify persistence across Save v6 round-trip
+    // Toggle overlay preference and verify persistence across Save v7 round-trip
     const gen = new ProceduralPlanetGenerator(initialSave.genesisParams);
     const updatedLu = setPlanetOverlayPreference(initialSave.livingUniverse, gen, 'tectonics');
     const saved = mgr.save({ ...initialSave, livingUniverse: updatedLu });
@@ -225,10 +225,10 @@ describe('Operation 6 — Earth Realism: Planetary Scale, Anatomy, Geography & P
 
     const loaded = mgr.load();
     assert.equal(loaded.status, 'loaded');
-    assert.equal(loaded.data?.schemaVersion, 6);
+    assert.equal(loaded.data?.schemaVersion, 7);
     assert.equal(loaded.data?.livingUniverse.earthState?.activeOverlayMode, 'tectonics');
 
-    // Simulate legacy v5 save (no earthState) and confirm lossless v5 -> v6 migration
+    // Simulate legacy v5 save (no earthState) and confirm lossless v5 -> v7 migration
     const legacyV5 = {
       ...initialSave,
       schemaVersion: 5,
@@ -240,7 +240,7 @@ describe('Operation 6 — Earth Realism: Planetary Scale, Anatomy, Geography & P
     const migrated = validateAndMigrateSave(legacyV5);
     assert.equal(migrated.valid, true);
     assert.equal(migrated.migratedFromVersion, 5);
-    assert.equal(migrated.data?.schemaVersion, 6);
+    assert.equal(migrated.data?.schemaVersion, 7);
     assert.equal(migrated.data?.livingUniverse.homies.length, initialSave.livingUniverse.homies.length);
     assert.equal(
       migrated.data?.livingUniverse.wildlings.length,

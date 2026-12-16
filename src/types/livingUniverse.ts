@@ -733,12 +733,36 @@ export interface HomieIndividual {
   menteeId?: string | null;
   contributionScore?: number;
   lastRefusalNote?: string | null;
-  /** Architecture-only foundation for future family/birth expansion */
+  /** Family lineage status (upgraded from architecture_only_founder in Operation 8) */
   familyFoundation?: {
     lineageId: string;
     generation: number;
-    status: 'architecture_only_founder';
+    status: 'architecture_only_founder' | 'active_lineage';
   };
+  /** Operation 8 — Living Population, Genetics & Genealogy fields */
+  founderRole?: HomieFounderRole;
+  bloodlineId?: string;
+  regionId?: string;
+  lifeStage?: HomieLifeStage;
+  genetics?: HomieGenome;
+  phenotype?: HomiePhenotype;
+  gestation?: HomieGestationState | null;
+  parentIds?: string[];
+  childIds?: string[];
+  partnerId?: string | null;
+  ancestryKind?: HomieAncestryKind;
+  hybridSpeciesId?: FunctionalSpeciesId | null;
+  hybridLimitations?: string[];
+  coldComfortIndex?: number; // 0..100 thermal comfort factoring cold tolerance vs local temperature
+  /** Operation 9 — Autonomous Intelligence, Memory & Cultural Inheritance */
+  shortTermMemories?: HomieMemoryEntry[];
+  longTermMemories?: HomieMemoryEntry[];
+  culturalTraditionIds?: string[];
+  utilityDecisionReason?: string;
+  lifeHistory?: Array<{ day: number; event: string }>;
+  /** Operation 10 — Active construction project assignment */
+  activeConstructionProjectId?: string | null;
+  activeConstructionRole?: ConstructionRole | null;
   activity: HomieActivity;
   statusLine: string;
   knownKnowledgeIds: string[];
@@ -793,6 +817,17 @@ export interface KnowledgeNode {
   appliedByNames?: string[];
   improvedByNames?: string[];
   taughtCount?: number;
+  /** Operation 9 emergent discovery adoption & experiment lineage */
+  learnerIds?: string[];
+  adoptingRegionIds?: string[];
+  derivativeIds?: string[];
+  experimentLog?: Array<{
+    day: number;
+    homieId: string;
+    homieName: string;
+    succeeded: boolean;
+    note: string;
+  }>;
 }
 
 export interface TeachingSessionRecord {
@@ -1194,4 +1229,364 @@ export interface LivingUniverseState {
   simTelemetry?: SimulationScheduleTelemetry;
   /** Operation 6 planetary Earth-realism state (physics, aquifers, deposits, overlays) */
   earthState?: PlanetaryEarthState;
+  /** Operation 8 — Living Population, Genetics, Regional Expeditions, Hybrid Compatibility & Genealogy Archive */
+  genealogyArchive?: GenealogyArchive;
+  regionalCommunities?: RegionalCommunityRecord[];
+  hybridCompatibilityMatrix?: HomieWildlingCompatibilityRecord[];
+  /** Operation 9 — Distinct Cultural Inheritance Traditions & AI Scheduler Telemetry */
+  culturalTraditions?: CulturalTradition[];
+  aiSchedulerStats?: {
+    lastTickUpdatedAgents: number;
+    totalLivingHomies: number;
+    schedulerTierStride: number;
+    lastTickCpuMs: number;
+  };
+  /** Operation 10 — Real Resource-Consuming Living Construction & Underground Foundation */
+  constructionProjects?: ConstructionProjectRecord[];
+  undergroundFoundation?: UndergroundConstructionFoundation;
 }
+
+// ============================================================================
+// OPERATION 8 — LIVING POPULATION, GENETICS, COLD ADAPTATION & GENEALOGY TYPES
+// ============================================================================
+
+export type HomieLifeStage = 'infant' | 'child' | 'adolescent' | 'adult' | 'elder';
+
+export type HomieFounderRole =
+  | 'special_origin_male'
+  | 'special_origin_female'
+  | 'regional_founder_male'
+  | 'regional_founder_female'
+  | 'descendant'
+  | 'hybrid_descendant'
+  | 'legacy_founder';
+
+export type HomieAncestryKind = 'homie' | 'homie_wildling_hybrid';
+
+export interface HomieAllelePair {
+  locus: string;
+  label: string;
+  alleleA: string;
+  alleleB: string;
+  dominantAllele: string;
+  expressionMode: 'dominant_recessive' | 'codominant' | 'polygenic';
+  expressedLabel: string;
+}
+
+export interface HomieGeneticTraits {
+  height: number; // 0..100
+  bodyProportions: number; // 0..100 (lean -> stocky)
+  strength: number; // 0..100
+  endurance: number; // 0..100
+  agility: number; // 0..100
+  intelligence: number; // 0..100
+  memory: number; // 0..100
+  learningAptitude: number; // 0..100
+  curiosity: number; // 0..100
+  creativity: number; // 0..100
+  problemSolving: number; // 0..100
+  socialIntelligence: number; // 0..100
+  temperament: number; // 0..100 (calm -> intense)
+  courage: number; // 0..100
+  cooperation: number; // 0..100
+  leadership: number; // 0..100
+  coldTolerance: number; // 0..100 (>= 70 indicates strong cold-adapted lineage)
+  heatTolerance: number; // 0..100
+  diseaseResistance: number; // 0..100
+  baselineHealth: number; // 0..100
+  metabolism: number; // 0..100 (higher = faster recovery, slightly higher calorie need)
+  fertility: number; // 0..100
+  lifespanPotential: number; // 58..98 years baseline
+  skinPigment: number; // 0..100
+  hairPigment: number; // 0..100
+  eyePigment: number; // 0..100
+}
+
+export interface HomieGenome {
+  alleles: HomieAllelePair[];
+  traits: HomieGeneticTraits;
+  mutationCount: number;
+  mutationNotes: string[];
+  hybridDonorSpeciesId?: FunctionalSpeciesId | null;
+}
+
+export interface HomiePhenotype {
+  heightScale: number; // 0.62..1.14 (scales with lifeStage + genetic height)
+  buildScale: number; // 0.84..1.16
+  skinHex: string;
+  hairHex: string;
+  eyeHex: string;
+  coldAdapted: boolean;
+  coldAdaptationRating: number; // 0..100
+  coldEnergyRetentionBonus: number; // 0..0.38 reduced cold energy loss
+  effectiveStrength: number; // 0..100 (genetics + age + nutrition)
+  effectiveEndurance: number;
+  effectiveIntelligence: number;
+  effectiveCreativity: number;
+  effectiveLeadership: number;
+  expectedLifespanYears: number;
+  fertilityWindowActive: boolean;
+  coldCloakRecommended: boolean;
+}
+
+export interface HomieGestationState {
+  partnerId: string;
+  partnerName: string;
+  conceptionDay: number;
+  expectedBirthDay: number;
+  progressPct: number; // 0..100
+  isHybrid: boolean;
+  hybridSpeciesId?: FunctionalSpeciesId | null;
+  note: string;
+}
+
+export type HybridCompatibilityLevel =
+  | 'fully_compatible'
+  | 'compatible_with_limitations'
+  | 'rare_limited'
+  | 'incompatible'
+  | 'unknown_pending_discovery';
+
+export interface HomieWildlingCompatibilityRecord {
+  speciesId: FunctionalSpeciesId;
+  speciesName: string;
+  taxonomicClass: 'mammal' | 'bird' | 'fish' | 'amphibian' | 'reptile' | 'insectoid';
+  compatibility: HybridCompatibilityLevel;
+  knownToHomies: boolean;
+  fertilityImpact: string;
+  vigorNotes: string;
+  biologicalRationale: string;
+  studiedByHomieIds: string[];
+  documentedHybridCount: number;
+}
+
+export interface BloodlineRecord {
+  id: string;
+  name: string;
+  founderIds: string[];
+  founderNames: string[];
+  originRegionId: string;
+  originRegionName: string;
+  isPrimaryOriginLine: boolean;
+  coldAdaptedOrigin: boolean;
+  foundedDay: number;
+  livingCount: number;
+  totalBornCount: number;
+  maxGeneration: number;
+  hybridSpeciesIds: FunctionalSpeciesId[];
+}
+
+export interface GenealogyIndividualRecord {
+  id: string;
+  name: string;
+  sex: 'male' | 'female';
+  founderRole: HomieFounderRole;
+  bloodlineId: string;
+  generation: number;
+  birthDay: number;
+  deathDay: number | null;
+  causeOfDeath: string | null;
+  alive: boolean;
+  parentIds: string[];
+  childIds: string[];
+  partnerIds: string[];
+  originRegionId: string;
+  currentRegionId: string;
+  ancestryKind: HomieAncestryKind;
+  hybridSpeciesId: FunctionalSpeciesId | null;
+  hybridLimitations: string[];
+  coldAdapted: boolean;
+  mutationNotes: string[];
+  migrations: Array<{ day: number; fromRegionId: string; toRegionId: string; reason: string }>;
+  notableEvents: string[];
+}
+
+export interface GenealogyArchive {
+  originalFounderIds: string[];
+  bloodlines: BloodlineRecord[];
+  individuals: Record<string, GenealogyIndividualRecord>;
+  totalBirths: number;
+  totalDeaths: number;
+  totalHybridBirths: number;
+  maxGeneration: number;
+  populationHistory: Array<{
+    day: number;
+    livingCount: number;
+    birthsCumulative: number;
+    deathsCumulative: number;
+    maxGeneration: number;
+  }>;
+}
+
+export interface RegionalCommunityRecord {
+  id: string;
+  name: string;
+  regionLabel: string;
+  biome: BiomeType;
+  coords: GeoCoordinates;
+  temperatureC: number;
+  habitabilityIndex: number;
+  isPrimaryHaven: boolean;
+  coldClimate: boolean;
+  founderIds: string[];
+  memberIds: string[];
+  traditionIds: string[];
+  specialization: string;
+  transportArrival: {
+    vehicleName: string;
+    landedDay: number;
+    status: 'landed' | 'operational' | 'decommissioned';
+    coords: GeoCoordinates;
+    history: string;
+  };
+}
+
+// ============================================================================
+// OPERATION 9 — AUTONOMOUS INTELLIGENCE, MEMORY & CULTURAL INHERITANCE TYPES
+// ============================================================================
+
+export interface HomieMemoryEntry {
+  id: string;
+  day: number;
+  kind: 'short_term' | 'long_term';
+  category: 'survival' | 'social' | 'discovery' | 'construction' | 'family' | 'migration' | 'climate';
+  summary: string;
+  salience: number; // 0..100
+  relatedIds: string[];
+}
+
+export interface CulturalTradition {
+  id: string;
+  name: string;
+  regionId: string;
+  regionName: string;
+  domain: 'craft' | 'ecology' | 'social' | 'climate_adaptation' | 'architecture' | 'medicine';
+  description: string;
+  originDay: number;
+  originatorId: string;
+  originatorName: string;
+  adopterIds: string[];
+  passedGenerations: number;
+  practicalBonus: string;
+}
+
+// ============================================================================
+// OPERATION 10 — LIVING CONSTRUCTION, MATERIALS & UNDERGROUND FOUNDATION TYPES
+// ============================================================================
+
+export type ConstructionBuildingKind =
+  | 'shelter'
+  | 'storage'
+  | 'workshop'
+  | 'farm'
+  | 'water_works'
+  | 'road'
+  | 'bridge'
+  | 'gathering_hall'
+  | 'defense_wall'
+  | 'logistics_depot';
+
+export type ConstructionStage =
+  | 'proposed'
+  | 'site_prep'
+  | 'gathering_materials'
+  | 'foundation'
+  | 'framing'
+  | 'finishing'
+  | 'completed'
+  | 'halted';
+
+export type ConstructionRole =
+  | 'gatherer'
+  | 'carrier'
+  | 'craftsperson'
+  | 'builder'
+  | 'specialist';
+
+export interface ConstructionMaterialLine {
+  materialId: string;
+  materialName: string;
+  required: number;
+  delivered: number;
+  consumed: number;
+}
+
+export interface ConstructionSiteEvaluation {
+  slopeDeg: number;
+  soilStability: number; // 0..100
+  drainageScore: number; // 0..100
+  climateExposure: number; // 0..100 (higher = harsher wind/cold exposure)
+  feasibilityScore: number; // 0..100
+  engineeringMultiplier: number; // 0.85..1.45 work multiplier from terrain/soil
+  notes: string[];
+}
+
+export interface ConstructionWorkerAssignment {
+  homieId: string;
+  homieName: string;
+  role: ConstructionRole;
+  laborContributedHours: number;
+}
+
+export interface ConstructionProjectRecord {
+  id: string;
+  name: string;
+  kind: ConstructionBuildingKind;
+  purpose: string;
+  regionId: string;
+  regionName: string;
+  coords: GeoCoordinates;
+  stage: ConstructionStage;
+  previousActiveStage?: Exclude<ConstructionStage, 'halted' | 'completed'>;
+  haltReason: string | null;
+  proposedDay: number;
+  startedDay: number | null;
+  completedDay: number | null;
+  proposedById: string;
+  proposedByName: string;
+  siteEvaluation: ConstructionSiteEvaluation;
+  materials: ConstructionMaterialLine[];
+  requiredSkillDomain: HomieSkillDomain;
+  minSkillLevel: number;
+  totalWorkHours: number;
+  completedWorkHours: number;
+  assignedWorkers: ConstructionWorkerAssignment[];
+  durability: number; // 0..100
+  maxDurability: number;
+  deteriorationRatePerDay: number;
+  lastMaintainedDay: number;
+  functionalEffects: {
+    housingCapacityBonus?: number;
+    storageCapacityBonus?: number;
+    foodOutputBonus?: number;
+    waterOutputBonus?: number;
+    craftSpeedBonus?: number;
+    travelSpeedBonus?: number;
+    shelterSafetyBonus?: number;
+    socialMoraleBonus?: number;
+  };
+  historyLog: Array<{
+    day: number;
+    actorName: string;
+    event: string;
+  }>;
+}
+
+export interface UndergroundConstructionFoundation {
+  status: 'prepared_architecture';
+  schemaVersion: 1;
+  summary: string;
+  excavationTaskContracts: Array<{
+    taskType: 'shaft_excavation' | 'tunnel_boring' | 'chamber_carving' | 'ventilation_duct' | 'drainage_sump' | 'timber_stone_shoring';
+    requiredRockMechanicsFields: string[];
+    collapseRiskModel: string;
+    status: 'prepared_architecture';
+  }>;
+  subsurfaceGeometryHooks: {
+    supportsMultiLevelChambers: boolean;
+    supportsInsectoidBurrowIntegration: boolean;
+    supportsVentilationAndDrainageGraphs: boolean;
+    supportsLoadBearingSupportColumns: boolean;
+  };
+}
+

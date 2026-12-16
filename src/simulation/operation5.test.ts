@@ -47,11 +47,11 @@ test('Op5: Initial Verdant Haven hydrates 6 founders, 6 facilities, 5 functional
   const gen = createGen('OP5-INIT-01');
   const state = createInitialLivingUniverse(gen);
 
-  assert.equal(state.homies.length, 6);
+  assert.equal(state.homies.length, 10);
   assert.equal(state.settlement.structures.length, VERDANT_HAVEN_FACILITIES.length);
   assert.equal(state.organizations.length, 5);
   assert.ok(state.council);
-  assert.equal(state.council.memberStances.length, 6);
+  assert.equal(state.council.memberStances.length, 10);
   assert.ok(Array.isArray(state.prototypeProjects));
   assert.ok(state.economy.exchangeLedger);
   assert.ok(state.economy.contributionRecords);
@@ -72,7 +72,7 @@ test('Op5: Initial Verdant Haven hydrates 6 founders, 6 facilities, 5 functional
     }
     assert.ok(h.currentTask, `${h.name} should start with an active task`);
     assert.ok(h.navigation, `${h.name} should have spatial navigation state`);
-    assert.equal(h.familyFoundation?.status, 'architecture_only_founder');
+    assert.equal(h.familyFoundation?.status, 'active_lineage');
   }
 });
 
@@ -351,7 +351,7 @@ test('Op5: Save Schema v5 round-trip and lossless v4 -> v5 migration without dup
   const manager = new SaveManager(storage);
   const save = createInitialSaveData({ seed: 'OP5-SAVE-V5-09' }, 'medium');
   assert.equal(save.schemaVersion, SAVE_SCHEMA_VERSION);
-  assert.equal(SAVE_SCHEMA_VERSION, 6);
+  assert.equal(SAVE_SCHEMA_VERSION, 7);
 
   const gen = new ProceduralPlanetGenerator(save.genesisParams);
   let lu = save.livingUniverse;
@@ -363,8 +363,8 @@ test('Op5: Save Schema v5 round-trip and lossless v4 -> v5 migration without dup
 
   const loaded = manager.load();
   assert.equal(loaded.status, 'loaded');
-  assert.equal(loaded.data?.schemaVersion, 6);
-  assert.equal(loaded.data?.livingUniverse.homies.length, 6);
+  assert.equal(loaded.data?.schemaVersion, 7);
+  assert.ok((loaded.data?.livingUniverse.homies.length ?? 0) >= 10);
   assert.equal(loaded.data?.livingUniverse.organizations.length, 5);
   assert.equal(loaded.data?.livingUniverse.settlement.structures.length, 6);
   assert.ok(loaded.data?.livingUniverse.council);
@@ -378,12 +378,17 @@ test('Op5: Save Schema v5 round-trip and lossless v4 -> v5 migration without dup
       council: undefined,
       teachingSessions: undefined,
       prototypeProjects: undefined,
-      homies: save.livingUniverse.homies.map((h) => ({
+      genealogyArchive: undefined,
+      regionalCommunities: undefined,
+      constructionProjects: undefined,
+      homies: save.livingUniverse.homies.slice(0, 6).map((h) => ({
         ...h,
         skillDomains: undefined,
         currentTask: undefined,
         navigation: undefined,
         reputation: undefined,
+        genetics: undefined,
+        phenotype: undefined,
       })),
       organizations: [save.livingUniverse.organizations[0]],
       settlement: {
@@ -398,13 +403,14 @@ test('Op5: Save Schema v5 round-trip and lossless v4 -> v5 migration without dup
   const migrated = validateAndMigrateSave(legacyV4);
   assert.equal(migrated.valid, true);
   assert.equal(migrated.migratedFromVersion, 4);
-  assert.equal(migrated.data?.schemaVersion, 6);
+  assert.equal(migrated.data?.schemaVersion, 7);
 
   const mlu = migrated.data!.livingUniverse;
-  assert.equal(mlu.homies.length, 6, 'Migration must not duplicate Homies');
+  assert.equal(mlu.homies.length, 6, 'Legacy 6-founder migration must preserve exact 6 Homies without duplicating or overwriting');
   assert.equal(mlu.organizations.length, 5, 'Migration must hydrate all 5 organizations without duplication');
   assert.equal(mlu.settlement.structures.length, 6, 'Migration must hydrate all 6 facilities without duplication');
   assert.ok(mlu.council, 'Migration must hydrate Community Council');
   assert.ok(mlu.homies[0].skillDomains, 'Migration must hydrate 9 skill domains');
   assert.ok(mlu.economy.exchangeLedger, 'Migration must hydrate exchange ledger');
+  assert.ok(mlu.genealogyArchive, 'Migration must hydrate World Genealogy Archive');
 });

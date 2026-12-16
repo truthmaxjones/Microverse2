@@ -35,6 +35,7 @@ import type {
   ChronicleCategory,
   CivilizationControlMode,
   CommodityId,
+  ConstructionBuildingKind,
   FunctionalSpeciesId,
   GuidancePriority,
   HabitatInterventionKind,
@@ -46,6 +47,8 @@ import { formatCoordinates } from '../procedural/planetGenerator';
 import { ALL_FUNCTIONAL_SPECIES } from '../simulation/ecosystemWeb';
 import { assessBreedingCompatibility } from '../simulation/geneticsEngine';
 import { FUTURE_BIOLOGICAL_FAMILY_CONTRACTS } from '../future/lifeArchitecture';
+import { GenealogyPanel } from './GenealogyPanel';
+import { ConstructionPanel } from './ConstructionPanel';
 
 export type LivingWorldTab =
   | 'ecosystem'
@@ -53,6 +56,8 @@ export type LivingWorldTab =
   | 'genetics'
   | 'overview'
   | 'homies'
+  | 'genealogy'
+  | 'construction'
   | 'knowledge'
   | 'economy'
   | 'chronicle';
@@ -79,6 +84,8 @@ interface LivingWorldDrawerProps {
   onDirectAllocation: (target: 'food_water' | 'ore_tools' | 'research_grant') => void;
   onAssignDirectTask: (homieId: string, taskKind: HomieTaskKind, facilityId: string) => void;
   onConveneCouncil: () => void;
+  onProposeConstruction?: (kind: ConstructionBuildingKind, regionId: string) => void;
+  onStudySpeciesCompatibility?: (speciesId: FunctionalSpeciesId) => void;
 }
 
 function MeterBar({
@@ -218,6 +225,8 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
   onDirectAllocation,
   onAssignDirectTask,
   onConveneCouncil,
+  onProposeConstruction,
+  onStudySpeciesCompatibility,
 }) => {
   const [activeTab, setActiveTab] = useState<LivingWorldTab>(initialTab);
   const [speciesFilter, setSpeciesFilter] = useState<'all' | FunctionalSpeciesId>('all');
@@ -306,6 +315,8 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
     { id: 'genetics', label: 'Genetics', icon: <Dna className="w-3.5 h-3.5" /> },
     { id: 'overview', label: 'World', icon: <CloudRain className="w-3.5 h-3.5" /> },
     { id: 'homies', label: `Homies (${state.homies.length})`, icon: <Users className="w-3.5 h-3.5" /> },
+    { id: 'genealogy', label: `Lineages (${state.genealogyArchive?.bloodlines.length ?? 0})`, icon: <BookOpen className="w-3.5 h-3.5" /> },
+    { id: 'construction', label: `Build (${state.constructionProjects?.length ?? 0})`, icon: <Hammer className="w-3.5 h-3.5" /> },
     { id: 'knowledge', label: `Science (${state.inventions.length})`, icon: <FlaskConical className="w-3.5 h-3.5" /> },
     { id: 'economy', label: 'Economy', icon: <Coins className="w-3.5 h-3.5" /> },
     { id: 'chronicle', label: 'Chronicle', icon: <ScrollText className="w-3.5 h-3.5" /> },
@@ -1669,6 +1680,101 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
                       </div>
                     )}
 
+                    {/* Operation 8 & 9: Genetics, Lineage, Cold Adaptation, Autonomous Decision & Cultural Inheritance */}
+                    {selectedHomie.genetics && selectedHomie.phenotype && (
+                      <div className="rounded-lg bg-[#091324] border border-slate-800 p-2.5 space-y-2 text-[11px]">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-emerald-200">
+                            Genetics, Lineage &amp; Cultural Profile
+                          </span>
+                          <div className="flex flex-wrap gap-1.5 text-[10px]">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">
+                              {selectedHomie.sex === 'female' ? '♀ Female' : '♂ Male'} · {selectedHomie.lifeStage ?? 'adult'} · Gen{' '}
+                              {selectedHomie.familyFoundation?.generation ?? 1}
+                            </span>
+                            {selectedHomie.phenotype.coldAdapted && (
+                              <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 border border-sky-400/35">
+                                Cold-Adapted ({selectedHomie.phenotype.coldAdaptationRating})
+                              </span>
+                            )}
+                            {selectedHomie.ancestryKind === 'homie_wildling_hybrid' && (
+                              <span className="px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-200 border border-teal-400/35">
+                                Hybrid ({selectedHomie.hybridSpeciesId})
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px]">
+                          <div className="rounded bg-slate-900/70 px-2 py-1">
+                            <span className="text-slate-400">Strength / Endur:</span>{' '}
+                            <span className="text-white font-mono-data">
+                              {selectedHomie.phenotype.effectiveStrength} / {selectedHomie.phenotype.effectiveEndurance}
+                            </span>
+                          </div>
+                          <div className="rounded bg-slate-900/70 px-2 py-1">
+                            <span className="text-slate-400">Intel / Creat:</span>{' '}
+                            <span className="text-white font-mono-data">
+                              {selectedHomie.phenotype.effectiveIntelligence} / {selectedHomie.phenotype.effectiveCreativity}
+                            </span>
+                          </div>
+                          <div className="rounded bg-slate-900/70 px-2 py-1">
+                            <span className="text-slate-400">Cold Comfort:</span>{' '}
+                            <span className="text-sky-200 font-mono-data">
+                              {selectedHomie.coldComfortIndex ?? 85}%
+                            </span>
+                          </div>
+                          <div className="rounded bg-slate-900/70 px-2 py-1">
+                            <span className="text-slate-400">Bloodline:</span>{' '}
+                            <span className="text-emerald-200 font-mono-data">
+                              {selectedHomie.bloodlineId ?? 'BL-ORIGIN-01'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {selectedHomie.utilityDecisionReason && (
+                          <div className="text-[11px] text-sky-200/95">
+                            <span className="font-semibold text-slate-300">Decision Rationale:</span>{' '}
+                            {selectedHomie.utilityDecisionReason}
+                          </div>
+                        )}
+
+                        {selectedHomie.gestation && (
+                          <div className="text-[11px] text-amber-200">
+                            Gestation: {selectedHomie.gestation.progressPct}% ({selectedHomie.gestation.note})
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-slate-800/80 text-[10px]">
+                          <div>
+                            <div className="font-semibold text-slate-300 mb-0.5">
+                              Cultural Traditions (Learned, Separate from Genetics)
+                            </div>
+                            <div className="text-slate-400">
+                              {(selectedHomie.culturalTraditionIds ?? []).length > 0
+                                ? (selectedHomie.culturalTraditionIds ?? [])
+                                    .map((tid) => state.culturalTraditions?.find((t) => t.id === tid)?.name ?? tid)
+                                    .join(' · ')
+                                : 'Learning local regional practices'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-300 mb-0.5">
+                              Family &amp; Long-Term Memory
+                            </div>
+                            <div className="text-slate-400">
+                              Parents: {(selectedHomie.parentIds ?? []).length || 'Founder'} · Children:{' '}
+                              {(selectedHomie.childIds ?? []).length} · Partner:{' '}
+                              {selectedHomie.partnerId
+                                ? (state.homies.find((o) => o.id === selectedHomie.partnerId)?.name ??
+                                  selectedHomie.partnerId)
+                                : 'None'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Relationships, Knowledge & Field Notes */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800 text-xs">
                       <div>
@@ -1714,9 +1820,11 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
                           Field Notes &amp; Memories
                         </div>
                         <ul className="space-y-1 text-[11px] text-slate-300">
-                          {(selectedHomie.fieldNotes && selectedHomie.fieldNotes.length > 0
-                            ? selectedHomie.fieldNotes.slice(0, 4).map((n) => `[${n.topic}] ${n.summary}`)
-                            : selectedHomie.memories.slice(0, 4)
+                          {(selectedHomie.longTermMemories && selectedHomie.longTermMemories.length > 0
+                            ? selectedHomie.longTermMemories.slice(-4).map((m) => m.summary)
+                            : selectedHomie.fieldNotes && selectedHomie.fieldNotes.length > 0
+                              ? selectedHomie.fieldNotes.slice(0, 4).map((n) => `[${n.topic}] ${n.summary}`)
+                              : selectedHomie.memories.slice(0, 4)
                           ).map((text, idx) => (
                             <li key={idx} className="truncate" title={text}>
                               · {text}
@@ -2473,6 +2581,26 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
                 ))}
               </div>
             </div>
+          )}
+
+          {activeTab === 'genealogy' && (
+            <GenealogyPanel
+              state={state}
+              onFocusCoordinates={onFocusCoordinates}
+              onSelectHomie={(hid) => {
+                setSelectedHomieId(hid);
+                setActiveTab('homies');
+              }}
+              onStudySpeciesCompatibility={(sp) => onStudySpeciesCompatibility?.(sp)}
+            />
+          )}
+
+          {activeTab === 'construction' && (
+            <ConstructionPanel
+              state={state}
+              onFocusCoordinates={onFocusCoordinates}
+              onProposeConstruction={(kind, regionId) => onProposeConstruction?.(kind, regionId)}
+            />
           )}
         </div>
       </div>

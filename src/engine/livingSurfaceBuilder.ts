@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GeoCoordinates } from '../types/game';
 import type {
+  ConstructionProjectRecord,
   HabitatIntervention,
   HabitatSculptEdit,
   LivingUniverseState,
+  RegionalCommunityRecord,
   WeatherCell,
   WildlingIndividual,
 } from '../types/livingUniverse';
@@ -123,6 +125,9 @@ export interface LivingWorldBuildArtifacts {
   habitatProps: Map<string, THREE.Group>;
   sculptGroup: THREE.Group;
   sculptProps: Map<string, THREE.Group>;
+  regionalCampsGroup: THREE.Group;
+  constructionGroup: THREE.Group;
+  constructionProps: Map<string, { group: THREE.Group; stage: string }>;
   settlementHandles: SettlementVisualHandles;
   settlementDir: THREE.Vector3;
   materialLibrary: MicroverseMaterialLibrary;
@@ -1611,7 +1616,34 @@ export function buildLivingWorldLayer(
   rootGroup.add(sculptGroup);
 
   // =========================================================================
-  // 8. INDIVIDUALIZED FOUNDING HOMIES (Pre-batched with 1-draw-call far LOD)
+  // 7D. REGIONAL EXPEDITION CAMPS (Operation 8 — 4 companion founding regions)
+  // =========================================================================
+  const regionalCampsGroup = new THREE.Group();
+  regionalCampsGroup.name = 'regional-expedition-camps';
+  for (const reg of livingState.regionalCommunities ?? []) {
+    if (reg.isPrimaryHaven) continue;
+    const camp = buildRegionalExpeditionCampProp(reg, matLib);
+    orientOnPlanet(camp, generator, reg.coords, 0.4, 0.001);
+    regionalCampsGroup.add(camp);
+  }
+  rootGroup.add(regionalCampsGroup);
+
+  // =========================================================================
+  // 7E. STAGED LIVING CONSTRUCTION SITES (Operation 10)
+  // =========================================================================
+  const constructionGroup = new THREE.Group();
+  constructionGroup.name = 'living-construction-sites';
+  const constructionProps = new Map<string, { group: THREE.Group; stage: string }>();
+  for (const proj of livingState.constructionProjects ?? []) {
+    const siteProp = buildConstructionSiteProp(proj, matLib);
+    orientOnPlanet(siteProp, generator, proj.coords, 0.25, 0.001);
+    constructionGroup.add(siteProp);
+    constructionProps.set(proj.id, { group: siteProp, stage: proj.stage });
+  }
+  rootGroup.add(constructionGroup);
+
+  // =========================================================================
+  // 8. INDIVIDUALIZED HOMIES (Pre-batched with 1-draw-call far LOD)
   // =========================================================================
   const homieRigs = new Map<string, HomieRigHandles>();
   for (const h of livingState.homies) {
@@ -1641,6 +1673,9 @@ export function buildLivingWorldLayer(
     habitatProps,
     sculptGroup,
     sculptProps,
+    regionalCampsGroup,
+    constructionGroup,
+    constructionProps,
     settlementHandles,
     settlementDir,
     materialLibrary: matLib,
@@ -1866,12 +1901,45 @@ export function syncLivingWorldActors(
     }
   }
 
-  // Update individualized Homies with cached height, smooth tangent steering, horizon occlusion & 3-tier LOD
+  // Sync staged 3D construction site meshes whenever a project is added or transitions stage
+  const projects = livingState.constructionProjects ?? [];
+  const activeProjectIds = new Set<string>();
+  for (const proj of projects) {
+    activeProjectIds.add(proj.id);
+    const existing = artifacts.constructionProps.get(proj.id);
+    if (!existing || existing.stage !== proj.stage) {
+      if (existing) {
+        artifacts.constructionGroup.remove(existing.group);
+        disposePropGroup(existing.group);
+      }
+      const rebuilt = buildConstructionSiteProp(proj, artifacts.materialLibrary);
+      orientOnPlanet(rebuilt, generator, proj.coords, 0.25, 0.001);
+      artifacts.constructionGroup.add(rebuilt);
+      artifacts.constructionProps.set(proj.id, { group: rebuilt, stage: proj.stage });
+    }
+  }
+  for (const [pid, entry] of artifacts.constructionProps.entries()) {
+    if (!activeProjectIds.has(pid)) {
+      artifacts.constructionGroup.remove(entry.group);
+      disposePropGroup(entry.group);
+      artifacts.constructionProps.delete(pid);
+    }
+  }
+
+  // Update individualized Homies with dynamic newborn spawns, cached height, smooth tangent steering, horizon occlusion & 3-tier LOD
   const homies = livingState.homies;
+  const liveHomieIds = new Set<string>();
   for (let idx = 0; idx < homies.length; idx++) {
     const h = homies[idx];
-    const rig = artifacts.homieRigs.get(h.id);
-    if (!rig) continue;
+    liveHomieIds.add(h.id);
+    let rig = artifacts.homieRigs.get(h.id);
+    if (!rig) {
+      rig = buildIndividualHomie(h, artifacts.materialLibrary, artifacts.disposables);
+      orientOnPlanet(rig.group, generator, h.coords, h.headingRad, 0.001);
+      artifacts.rootGroup.add(rig.group);
+      artifacts.homieRigs.set(h.id, rig);
+      artifacts.actorHitTargets.push(rig.hitTarget);
+    }
     const motion = syncCachedActorTransform(
       artifacts.actorMotionCache,
       h.id,
@@ -1895,6 +1963,16 @@ export function syncLivingWorldActors(
             : 2;
       animateHomie(rig, h, elapsedSeconds, idx, dt, motion.speedNorm, motion.turnRate, lodTier);
       if (lodTier < 2) activeAnimations++;
+    }
+  }
+  // Remove deceased Homie rigs cleanly
+  for (const [hid, rig] of artifacts.homieRigs.entries()) {
+    if (!liveHomieIds.has(hid)) {
+      artifacts.rootGroup.remove(rig.group);
+      artifacts.homieRigs.delete(hid);
+      artifacts.actorMotionCache.delete(hid);
+      const hitIdx = artifacts.actorHitTargets.indexOf(rig.hitTarget);
+      if (hitIdx >= 0) artifacts.actorHitTargets.splice(hitIdx, 1);
     }
   }
 
@@ -2039,6 +2117,119 @@ function buildLocalSculptProp(
 
   return g;
 }
+
+function buildRegionalExpeditionCampProp(
+  region: RegionalCommunityRecord,
+  matLib: MicroverseMaterialLibrary,
+): THREE.Group {
+  const g = new THREE.Group();
+  g.name = `regional-camp-${region.id}`;
+  const m = matLib.materials;
+
+  // Compact grounded expedition shuttle hull
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.024, 0.095), m.basalt);
+  hull.position.set(-0.04, 0.015, -0.02);
+  g.add(hull);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.006, 0.036), m.settlement_clay);
+  wing.position.set(-0.04, 0.012, -0.02);
+  g.add(wing);
+
+  // Two founding hearth shelters (timber-clay dome tents)
+  for (const offset of [
+    [0.035, 0.025],
+    [0.028, -0.032],
+  ] as Array<[number, number]>) {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.022, 8), m.settlement_clay);
+    base.position.set(offset[0], 0.011, offset[1]);
+    g.add(base);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.022, 8), m.settlement_terracotta);
+    roof.position.set(offset[0], 0.031, offset[1]);
+    g.add(roof);
+  }
+
+  // Central hearth fire ring
+  const hearth = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.015, 0.007, 8), m.basalt);
+  hearth.position.set(0.005, 0.004, 0);
+  g.add(hearth);
+  const ember = new THREE.Mesh(new THREE.SphereGeometry(0.007, 6, 5), m.settlement_brass);
+  ember.position.set(0.005, 0.01, 0);
+  g.add(ember);
+
+  return g;
+}
+
+function buildConstructionSiteProp(
+  project: ConstructionProjectRecord,
+  matLib: MicroverseMaterialLibrary,
+): THREE.Group {
+  const g = new THREE.Group();
+  g.name = `construction-site-${project.id}`;
+  const m = matLib.materials;
+
+  // Always lay cleared site earth pad
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.052, 0.005, 10), m.settlement_clay);
+  pad.position.y = 0.0025;
+  g.add(pad);
+
+  const stage = project.stage === 'halted' ? (project.previousActiveStage ?? 'site_prep') : project.stage;
+
+  // Stakes for proposed / site_prep / gathering_materials
+  if (stage === 'proposed' || stage === 'site_prep' || stage === 'gathering_materials') {
+    for (const [x, z] of [
+      [-0.028, -0.028],
+      [0.028, -0.028],
+      [-0.028, 0.028],
+      [0.028, 0.028],
+    ]) {
+      const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0032, 0.022, 5), m.bark);
+      stake.position.set(x, 0.011, z);
+      g.add(stake);
+    }
+    if (stage === 'gathering_materials') {
+      const stack = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.012, 0.016), m.bark);
+      stack.position.set(0, 0.009, 0.012);
+      g.add(stack);
+    }
+    return g;
+  }
+
+  // Stone foundation slab for foundation / framing / finishing / completed
+  const foundation = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.011, 0.054), m.basalt);
+  foundation.position.y = 0.008;
+  g.add(foundation);
+  if (stage === 'foundation') return g;
+
+  // Corner timber posts & rafters for framing / finishing
+  for (const [x, z] of [
+    [-0.026, -0.022],
+    [0.026, -0.022],
+    [-0.026, 0.022],
+    [0.026, 0.022],
+  ]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.036, 0.006), m.bark);
+    post.position.set(x, 0.028, z);
+    g.add(post);
+  }
+  const ridgeBeam = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.005, 0.006), m.bark);
+  ridgeBeam.position.set(0, 0.047, 0);
+  g.add(ridgeBeam);
+  if (stage === 'framing') return g;
+
+  // Walls + roof for finishing / completed
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.03, 0.046), m.settlement_clay);
+  walls.position.y = 0.026;
+  g.add(walls);
+
+  if (stage === 'completed') {
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.046, 0.026, 4), m.settlement_terracotta);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 0.053;
+    g.add(roof);
+  }
+
+  return g;
+}
+
 
 /**
  * Forces actors & local props near a sculpted region to refresh their cached terrain elevation

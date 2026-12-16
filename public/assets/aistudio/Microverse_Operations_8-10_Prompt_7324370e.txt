@@ -1,0 +1,514 @@
+# MICROVERSE — OPERATION 8–10
+## THE LIVING CIVILIZATION FOUNDATION
+### Population & Genetics · Autonomous Intelligence · Living Construction
+
+We are combining Operations 8, 9, and 10 into one coordinated implementation. This is a major expansion of MICROVERSE from a living planetary ecosystem into a genuinely autonomous, evolving civilization simulator.
+
+Repository: truthmaxjones/Microverse2
+Target branch: main as the integration baseline. Work on a dedicated feature branch and merge only through a reviewed pull request.
+Platform priority: Mobile landscape, with desktop support. Medium graphics is the baseline; higher presets should scale visual quality without changing simulation correctness.
+
+---
+
+# PHASE ZERO — SYNCHRONIZATION AND PROTECTION
+
+Before changing any code:
+
+1. Pull and inspect the latest GitHub main.
+2. Check whether the recently reported stability work has been pushed. It includes:
+   - Reducing expensive autosave and planetary-generation rebuilds.
+   - Debouncing New Game seed input.
+   - Preserving active exploration state through transient reloads.
+   - Mobile Back-gesture handling.
+   - WebGL context-loss recovery and error-boundary protection.
+3. If those fixes are not present, do not recreate or overwrite them blindly. Complete and push the stability work first, then branch from the resulting latest commit.
+4. Inspect the actual architecture, existing save migrations, genetics, Homie systems, knowledge systems, rendering, and tests before implementation.
+5. Preserve all working Operation 1–7 features, especially planetary generation, Earth realism, hydrology, climate, geology, biodiversity, the New Game flow, transport arrival, and mobile controls.
+
+Do not rebuild the game. Evolve the existing architecture.
+
+Current repository architecture already includes systems such as geneticsEngine.ts, homiesAndKnowledge.ts, homieCivilization.ts, homieBuilder.ts, livingUniverseEngine.ts, and lifeArchitecture.ts. Reuse and extend these where appropriate rather than duplicating them.
+
+---
+
+# OPERATION 8 — LIVING POPULATION & GENETICS
+
+## 8.1 The ten founding Homies
+
+Replace the old six-founder starting population with the new official design:
+
+Exactly ten original founders:
+- One special original male Homie.
+- One special original female Homie.
+- Four additional male/female couples.
+
+Total: five males and five females.
+
+The special original pair is the first founding bloodline, analogous to the first two ancestors of the Homie population. The other four couples have their own independent original bloodlines.
+
+The original pair and four couples must have:
+- Unique permanent individual IDs.
+- Unique genetic profiles.
+- Distinct appearances and physical characteristics.
+- Individual personalities, aptitudes, strengths, weaknesses, and preferences.
+- Their own family and life-history records.
+- Persistent original-founder status in the world genealogy archive.
+
+Do not make the ten founders identical except for appearance.
+
+## 8.2 Regional founding
+
+The original pair establishes the primary founding lineage at the selected starting region.
+
+The four additional couples must be introduced into four distinct, suitable regions of the starting planet. Use deterministic, seed-based regional selection so the same world seed produces the same initial placements.
+
+Consider:
+- Climate and seasonal conditions.
+- Freshwater availability.
+- Food and vegetation.
+- Terrain and shelter opportunities.
+- Resource availability.
+- Geographic separation and accessibility.
+
+Record each couple's arrival, location, founding history, and descendants. Preserve the transport-arrival concept and make these founding expeditions part of the world's history.
+
+Do not spawn all ten Homies in one pile at the same coordinates.
+
+## 8.3 Genetics and inheritance
+
+Create a genuine genetics system for Homies that works alongside the existing Wildling genetics architecture.
+
+Include inherited traits such as:
+- Height, body proportions, strength, endurance, agility.
+- Intelligence, memory, learning aptitude, curiosity.
+- Creativity, problem-solving, social intelligence.
+- Temperament, courage, cooperation, leadership.
+- Cold and heat tolerance.
+- Disease resistance and general health.
+- Metabolism, fertility, lifespan, and other appropriate biological traits.
+
+Use inherited genetic information, dominant/recessive and polygenic traits where appropriate, environmental influences, and limited natural mutation.
+
+Phenotypes must be derived from genetic inheritance rather than randomly assigned unrelated traits.
+
+Strength should not be the universal winning trait. A physically strong individual may excel at demanding labor, while an intelligent, creative, socially skilled, or resilient individual may contribute in other important ways.
+
+Include:
+- Male/female biological sex.
+- Age and life stages.
+- Fertility and reproductive compatibility.
+- Pregnancy or an appropriate species-specific gestation model.
+- Birth, childhood, maturation, aging, and death.
+- Inherited genetic traits and mutations.
+- Parentage and multi-generation family trees.
+- Hybrid ancestry and environmental adaptation.
+
+Children should inherit a combination of their parents' traits, not simply copy one parent.
+
+## 8.4 Homie–Wildling hybrid compatibility
+
+Allow the possibility of Homies reproducing with compatible Wildling species, but make compatibility biologically constrained.
+
+Create an explicit compatibility framework:
+- Fully compatible.
+- Compatible with limitations.
+- Rare/limited compatibility.
+- Incompatible.
+- Unknown pending biological discovery.
+
+Do not make every Wildling species compatible with Homies. Consider reproductive anatomy, genetics, chromosome/ploidy compatibility, developmental biology, and viable offspring.
+
+Hybrid offspring must have a coherent inherited genome and phenotype, identifiable ancestry, realistic limitations, and a permanent genealogy record. Hybridization should be rare or constrained when biology calls for it.
+
+The player should be able to inspect hybrid ancestry and see which founder or Wildling bloodlines contributed to it.
+
+## 8.5 Cold-adapted lineages
+
+Ensure that at least two of the ten original founders have meaningful cold-weather adaptation, with additional variation among the others.
+
+Cold resistance must influence survival, comfort, energy needs, and seasonal activity. Add or prepare appropriate cold-resistant creature adaptations without making all creatures universally cold-proof.
+
+## 8.6 Genealogy archive
+
+Create a persistent world-level lineage archive containing:
+- All ten original founders.
+- Their original bloodline IDs.
+- Parents and descendants.
+- Births, deaths, partnerships, and migration.
+- Genetic inheritance and mutations.
+- Hybrid ancestry.
+- Population and generation history.
+
+The original ten founders must remain documented forever, even after many generations.
+
+Provide an inspectable genealogy interface that can follow a family tree across generations.
+
+---
+
+# OPERATION 9 — AUTONOMOUS INTELLIGENCE & KNOWLEDGE
+
+The Homies must become actual autonomous individuals, not decorative actors that only perform scripted loops.
+
+## 9.1 Individual intelligence model
+
+Each Homie should have:
+- Needs: food, water, rest, shelter, safety, social connection, health, and reproduction.
+- Personal goals and priorities.
+- Short-term and long-term memory.
+- Personality-driven decisions.
+- Individual skills and experience.
+- Relationships and social bonds.
+- Knowledge, beliefs, and learned techniques.
+- A life history and activity record.
+
+Each individual should make decisions based on their circumstances, capabilities, personality, knowledge, and available resources.
+
+Use a scalable decision architecture such as utility-based AI, behavior trees, goal-oriented action planning, or a suitable hybrid. Avoid expensive heavyweight AI calls for every individual or every simulation tick.
+
+## 9.2 Learning and skill development
+
+Homies should learn through:
+- Observation.
+- Practice.
+- Experimentation.
+- Teaching and demonstration.
+- Cooperation.
+- Trial and error.
+- Environmental experience.
+
+Skills should improve through actual use and learning. Individuals should not instantly acquire advanced abilities without a plausible learning process.
+
+Include skills such as:
+- Foraging and farming.
+- Hunting and animal care.
+- Gathering and processing materials.
+- Toolmaking and crafting.
+- Construction and engineering.
+- Medicine and caregiving.
+- Exploration and navigation.
+- Research and problem-solving.
+- Leadership, negotiation, and teaching.
+
+A Homie who has never practiced a task should not automatically perform it at expert level.
+
+## 9.3 Emergent discovery and invention
+
+Implement a real discovery pipeline:
+
+1. An individual encounters a need, obstacle, or opportunity.
+2. They use their existing knowledge to investigate it.
+3. They experiment with available materials or techniques.
+4. A successful result becomes an individual discovery or skill.
+5. The individual can demonstrate or teach the discovery to others.
+6. Other individuals may learn, practice, adapt, and improve it.
+7. A community may eventually adopt the innovation.
+
+Track:
+- Original discoverer.
+- Contributors and collaborators.
+- Materials and techniques used.
+- Failed and successful experiments where meaningful.
+- Discovery date and location.
+- Individuals who learned it.
+- Communities that adopted it.
+- Later improvements and derivative inventions.
+
+Do not simply unlock technologies because a timer elapsed. Technology should emerge from actual capabilities, resources, knowledge, and collaboration.
+
+## 9.4 Cultural inheritance
+
+Children should learn from parents, relatives, mentors, and communities.
+
+Knowledge must be capable of passing between generations through teaching, imitation, and shared practice.
+
+Track cultural knowledge separately from genetic inheritance. A child may inherit a genetic aptitude but still need to learn the associated skill.
+
+Different communities should be able to develop different traditions, techniques, skills, and specializations.
+
+## 9.5 Individual observation
+
+The player must be able to select an individual Homie and inspect:
+- Name, age, sex, and appearance.
+- Genetics and inherited traits.
+- Parents, children, and family lineage.
+- Personality and current needs.
+- Current goal and activity.
+- Skills and experience.
+- Memories and known discoveries.
+- Relationships and community.
+- Current location and life history.
+
+The player should be able to understand what an individual is doing and why, without having to guess.
+
+---
+
+# OPERATION 10 — LIVING CONSTRUCTION & ARCHITECTURE
+
+Construction must become a real resource-consuming process carried out by individuals and teams.
+
+Buildings must not magically appear when a timer finishes.
+
+## 10.1 Material and resource accounting
+
+Connect construction to the existing material-science, geology, ecology, and economy systems.
+
+Homies must actually:
+- Locate resources.
+- Gather or harvest them.
+- Transport them.
+- Store them.
+- Process or craft materials.
+- Use appropriate tools.
+- Consume materials during construction.
+
+Each construction project must have a bill of materials, labor requirements, skill requirements, construction stages, and a final functional result.
+
+Do not create resources from nowhere. Track where resources came from and where they were consumed.
+
+## 10.2 Physical construction workflow
+
+Implement a real construction lifecycle:
+
+1. A Homie or community identifies a need.
+2. A building or infrastructure plan is proposed.
+3. The site is evaluated.
+4. Required materials are identified.
+5. Materials are gathered and delivered.
+6. Workers prepare the site.
+7. Construction begins.
+8. Workers perform appropriate tasks in stages.
+9. Structural components are assembled.
+10. Construction is completed and the building becomes usable.
+
+Include interruptions caused by weather, resource shortages, injuries, insufficient labor, or other realistic circumstances.
+
+Workers should visibly cooperate, carry materials, use tools, and perform task-appropriate animations.
+
+Construction progress must be based on work performed, resources available, and worker capabilities—not arbitrary instant completion.
+
+## 10.3 Buildings and infrastructure
+
+Build a modular construction framework supporting:
+- Basic shelters and homes.
+- Storage buildings and stockpiles.
+- Workshops and crafting facilities.
+- Farms and agricultural structures.
+- Water collection and distribution.
+- Roads and paths.
+- Bridges and crossings.
+- Community gathering structures.
+- Defensive structures where appropriate.
+- Transport and logistics infrastructure.
+
+Buildings should have meaningful functions and resource requirements.
+
+A workshop should enable appropriate crafting. Storage should hold actual resources. Farms should require suitable land, labor, seeds, and time. Roads should improve movement and transport.
+
+## 10.4 Structural and environmental realism
+
+Construction should account for:
+- Terrain slope and stability.
+- Soil and ground conditions.
+- Available building materials.
+- Structural strength and load.
+- Weather and climate exposure.
+- Drainage and water management.
+- Material durability and deterioration.
+- Maintenance and repair.
+
+Buildings should have visible construction stages and physically grounded placement. Avoid floating, intersecting, or terrain-ignoring structures.
+
+## 10.5 Teamwork and logistics
+
+Workers should be able to coordinate tasks:
+- Gatherers supply materials.
+- Carriers transport them.
+- Craftspeople process components.
+- Builders assemble structures.
+- Specialists inspect or repair work.
+
+Allow teams to form around projects. Skills, relationships, leadership, and available labor should influence productivity.
+
+The player should be able to inspect a construction site and see:
+- Project purpose.
+- Construction stage.
+- Required and available materials.
+- Workers assigned.
+- Work completed.
+- Remaining work.
+- Estimated completion based on current conditions.
+- Project history and contributors.
+
+## 10.6 Prepare for underground construction
+
+Establish the construction and terrain-deformation architecture so future operations can support insectoid excavation and underground civilizations.
+
+Do not falsely label a simple surface tunnel decoration as a completed underground simulation.
+
+Prepare modular support for:
+- Excavation tasks.
+- Subsurface geometry.
+- Soil and rock material properties.
+- Structural support.
+- Ventilation and drainage.
+- Underground chambers and connected passages.
+- Collapse risk and maintenance.
+
+Full underground civilization expansion can be developed in a later operation, but this operation should not make it architecturally impossible.
+
+---
+
+# SHARED ARCHITECTURE REQUIREMENTS
+
+## A. One coherent simulation
+
+Operations 8, 9, and 10 must connect to one another.
+
+Genetics should influence capabilities. Capabilities should influence learning and work. Knowledge should enable better tools and construction. Construction should consume real resources. Communities should benefit from completed infrastructure.
+
+Do not build three disconnected demo systems.
+
+## B. Persistence and backward compatibility
+
+The existing project uses Save Schema v6. Introduce the appropriate new schema version and safe migrations.
+
+- Preserve existing saves.
+- Do not discard existing planetary or living-world data.
+- Migrate old six-founder saves without corrupting their history.
+- New games must create the new ten-founder design.
+- Give all original founders permanent IDs and lineage IDs.
+- Persist genealogy, learned skills, discoveries, construction projects, materials, and project history.
+- Validate migration from previous save versions.
+- Maintain safe autosaving and backups.
+
+Old saves should remain playable. Do not silently replace their population or overwrite existing player progress.
+
+## C. Performance and mobile support
+
+Mobile landscape is the primary performance target.
+
+Use:
+- Deterministic simulation where appropriate.
+- Efficient AI scheduling and decision intervals.
+- Spatial partitioning and proximity queries.
+- Population and simulation LOD.
+- Batched rendering and instanced geometry where suitable.
+- Efficient persistence and incremental state updates.
+- Background simulation that does not require rendering every animation frame.
+
+Do not update every individual's full AI, physics, and animation at maximum frequency.
+
+At close range, show detailed individual actions. At a distance, use efficient aggregated simulation and visual LOD without stopping the underlying world simulation.
+
+Keep Low, Medium, High, and Ultra graphics settings functional. Graphics quality must not determine whether the simulation rules work.
+
+## D. Visual quality
+
+Improve the visual representation of:
+- Individual Homies and their inherited physical variation.
+- Family groups and community interactions.
+- Workers gathering and carrying resources.
+- Tool use and crafting.
+- Construction stages and completed buildings.
+- Realistic settlement growth.
+
+Use the existing visual architecture and procedural assets. Prioritize clear, believable animation and readable activity over unnecessary visual effects.
+
+## E. User interface
+
+Integrate the new features into the existing Microverse interface rather than creating disconnected test screens.
+
+Provide accessible interfaces for:
+- Population and individual inspection.
+- Founder and family genealogy.
+- Genetics and inherited traits.
+- Skills and knowledge.
+- Discoveries and inventions.
+- Construction projects.
+- Materials and stockpiles.
+- Community activity.
+
+The player should be able to move between planetary overview and detailed individual inspection.
+
+---
+
+# TESTING AND ACCEPTANCE CRITERIA
+
+Do not report completion just because the code compiles.
+
+Create and run automated tests for:
+
+### Founders and genetics
+- New Game creates exactly ten founders: five male and five female.
+- One special original pair and four additional couples are identifiable.
+- Four additional couples are distributed to four distinct valid regions.
+- Founder IDs and bloodline IDs are unique and persistent.
+- Genetic inheritance is reproducible from the same seed.
+- Offspring inherit valid combinations of parental traits.
+- Compatibility restrictions prevent invalid hybrid offspring.
+- Valid hybrid offspring retain both parental ancestry records.
+- Cold adaptation influences relevant environmental survival calculations.
+
+### Intelligence and learning
+- Individuals have independent needs and goals.
+- Decisions respond to changing resources and environmental conditions.
+- Skills improve through practice.
+- Knowledge can be taught and learned by others.
+- Discoveries record their original creators and contributors.
+- Cultural knowledge can pass to later generations.
+- AI scheduling remains performant at larger population sizes.
+
+### Construction
+- Construction consumes actual resources.
+- Projects cannot finish without required materials and labor.
+- Workers have meaningful task assignments.
+- Construction stages persist after reload.
+- Completed structures provide their intended functionality.
+- Terrain and environmental constraints are respected.
+- Construction history records contributors and material usage.
+
+### Persistence and stability
+- Old saves migrate successfully.
+- New saves preserve all new systems after reload.
+- No duplicate founders or corrupted family trees after reload.
+- Autosave and recovery behavior remain reliable.
+- WebGL context recovery and mobile navigation remain functional.
+
+Run the existing test suite, add focused tests, and run:
+- npm run lint
+- npm run build
+- Relevant Node test suites already present in the repository.
+
+Resolve regressions introduced by this operation.
+
+---
+
+# IMPLEMENTATION RULES
+
+1. Inspect before modifying.
+2. Reuse existing systems wherever possible.
+3. Do not delete or replace working features to make implementation easier.
+4. No fake functionality, placeholder buttons, or decorative systems presented as simulation.
+5. No hardcoded offspring or fake discoveries presented as emergent behavior.
+6. No buildings that appear without materials, labor, and construction.
+7. No random ancestry that contradicts recorded parentage.
+8. No expensive per-agent external AI calls.
+9. Keep simulation rules deterministic and testable where appropriate.
+10. Keep the mobile experience responsive.
+
+Implement the three operations as one integrated development milestone, but organize the code into maintainable modules with clear boundaries.
+
+When complete, provide a report containing:
+- Exact commits and branch.
+- Files changed.
+- New systems implemented.
+- Existing systems preserved.
+- Save schema and migration details.
+- Tests added and results.
+- Build and lint results.
+- Known limitations.
+- Features that are fully simulated versus features prepared for future expansion.
+
+Push the completed work to GitHub and open a pull request for review. Do not merge it into main without explicit approval.
+
+The goal is a true living world: individuals are born with inherited traits, develop their own lives, learn from experience, cooperate, discover new things, gather resources, and physically build the foundations of their civilization.

@@ -269,7 +269,7 @@ test('Full SaveManager round-trip preserves v3 multi-species genomes, foodWeb, a
 
   const loaded = manager.load();
   assert.equal(loaded.status, 'loaded');
-  assert.equal(loaded.data?.schemaVersion, 6);
+  assert.equal(loaded.data?.schemaVersion, 7);
   assert.equal(loaded.data?.livingUniverse.foodWeb.habitatInterventions.length, 1);
   assert.equal(loaded.data?.livingUniverse.wildlings.length, stepped.wildlings.length);
   assert.deepEqual(

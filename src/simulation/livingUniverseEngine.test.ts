@@ -61,7 +61,7 @@ test('LivingUniverse initializes deterministically with 31 genetically distinct 
   assert.equal(lu1.wildlings.filter((w) => w.speciesId === 'obsidian_shellback').length, 3);
   assert.equal(lu1.wildlings.filter((w) => w.speciesId === 'jewelback').length, 4);
   assert.equal(lu1.wildlings.filter((w) => w.speciesId === 'glimmerdart').length, 4);
-  assert.equal(lu1.homies.length, 6);
+  assert.equal(lu1.homies.length, 10);
   assert.deepEqual(lu1.wildlings[0].genome, lu2.wildlings[0].genome);
 
   // Confirm genuine individual anatomical variation across all individuals

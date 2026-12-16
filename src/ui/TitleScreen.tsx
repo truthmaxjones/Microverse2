@@ -2,6 +2,7 @@ import React from 'react';
 import { Compass, Globe, Maximize2, Minimize2, Settings } from 'lucide-react';
 
 interface TitleScreenProps {
+  planetName?: string;
   hasSavedProgress: boolean;
   discoveredCount: number;
   totalFeatures: number;
@@ -15,6 +16,7 @@ interface TitleScreenProps {
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
+  planetName = 'Genesis',
   hasSavedProgress,
   discoveredCount,
   totalFeatures,
@@ -144,7 +146,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             className="inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-lg text-sm font-semibold text-[#04101f] bg-[#7dd3fc] hover:bg-[#bae6fd] active:scale-[0.99] transition-all shadow-lg shadow-sky-950/50 min-h-[44px] whitespace-nowrap cursor-pointer"
           >
             <Globe className="w-4 h-4" />
-            <span>{hasSavedProgress ? 'Continue Genesis' : 'Explore Genesis'}</span>
+            <span>{hasSavedProgress ? `Continue ${planetName}` : `Explore ${planetName}`}</span>
           </button>
 
           <button
@@ -174,7 +176,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
         {/* Clean unboxed metadata line (zero pills) */}
         <div className="mt-5 flex flex-wrap items-center gap-2 text-xs text-slate-400 font-mono-data">
-          <span>World 01: Genesis</span>
+          <span>World 01: {planetName}</span>
           <span aria-hidden="true">·</span>
           <span>Seed {seed}</span>
           <span aria-hidden="true">·</span>

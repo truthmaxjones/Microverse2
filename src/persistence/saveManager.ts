@@ -34,8 +34,14 @@ import { spawnMissingSpeciesCohorts } from '../simulation/wildlingBiology';
 import { DEFAULT_TOUCH_CAMERA_SETTINGS } from '../engine/touchCameraController';
 import { hydratePlanetaryEarthState } from '../planetary/planetaryIntegration';
 import { MATERIAL_PHYSICS_LIBRARY } from '../planetary/resourceGeology';
+import { hydrateOp8StateForLegacySave } from '../simulation/homieGenetics';
+import { createInitialCulturalTraditions } from '../simulation/homieIntelligence';
+import {
+  createInitialConstructionProjects,
+  createUndergroundConstructionFoundation,
+} from '../simulation/livingConstruction';
 
-export const SAVE_SCHEMA_VERSION = 6 as const;
+export const SAVE_SCHEMA_VERSION = 7 as const;
 export const PRIMARY_SAVE_KEY = 'microverse_living_worlds_save_v1';
 export const BACKUP_SAVE_KEY = 'microverse_living_worlds_save_backup_v1';
 
@@ -147,9 +153,11 @@ export function createInitialSaveData(
     livingUniverse,
     futureSystems: {
       wildlingLineagesCount: livingUniverse.wildlings.length,
-      homieSettlementsCount: 1,
+      homieSettlementsCount: livingUniverse.regionalCommunities?.length ?? 5,
       familyLineagesReady: true,
       earthRealismEnabled: true,
+      livingCivilizationOps8To10: true,
+      undergroundConstructionPrepared: true,
     },
   };
 }
@@ -410,6 +418,45 @@ function hydrateLivingUniverseForOp4(
     rawLu.environment?.simDay ?? 1,
   );
 
+  // Operation 8-10 lossless hydration (preserves legacy 6-founder saves without replacing or duplicating Homies!)
+  const op8Hydrated = hydrateOp8StateForLegacySave({
+    homies: hydratedHomies,
+    settlement: hydratedSettlement,
+    generator,
+    seed,
+    simDay: rawLu.environment?.simDay ?? 1,
+    existingArchive: rawLu.genealogyArchive,
+    existingRegions: rawLu.regionalCommunities,
+    existingMatrix: rawLu.hybridCompatibilityMatrix,
+    foundingArrival: rawLu.foundingArrival,
+  });
+
+  const hydratedTraditions =
+    Array.isArray(rawLu.culturalTraditions) && rawLu.culturalTraditions.length > 0
+      ? rawLu.culturalTraditions
+      : createInitialCulturalTraditions(op8Hydrated.regionalCommunities, op8Hydrated.homies);
+
+  // Sync initial cultural tradition memberships onto hydrated Homies if empty
+  const homiesWithCulture = op8Hydrated.homies.map((h) => {
+    if (h.culturalTraditionIds && h.culturalTraditionIds.length > 0) return h;
+    const regionTradIds = hydratedTraditions
+      .filter((t) => t.adopterIds.includes(h.id))
+      .map((t) => t.id);
+    return { ...h, culturalTraditionIds: regionTradIds };
+  });
+
+  const hydratedProjects = Array.isArray(rawLu.constructionProjects)
+    ? rawLu.constructionProjects
+    : createInitialConstructionProjects(
+        generator,
+        op8Hydrated.regionalCommunities,
+        homiesWithCulture,
+        mergedMaterials,
+      );
+
+  const undergroundFoundation =
+    rawLu.undergroundFoundation ?? createUndergroundConstructionFoundation();
+
   return {
     ...rawLu,
     version: 3,
@@ -433,9 +480,12 @@ function hydrateLivingUniverseForOp4(
       remotePopulations: mergedRemote,
       speciesPopulations,
     },
-    settlement: hydratedSettlement,
+    settlement: {
+      ...hydratedSettlement,
+      populationCount: homiesWithCulture.length,
+    },
     wildlings: mergedWildlings,
-    homies: hydratedHomies,
+    homies: homiesWithCulture,
     knowledge: hydratedKnowledge,
     organizations: hydratedOrgs,
     economy: hydratedEconomy,
@@ -445,6 +495,12 @@ function hydrateLivingUniverseForOp4(
     prototypeProjects: Array.isArray(rawLu.prototypeProjects) ? rawLu.prototypeProjects : [],
     directDirectives: Array.isArray(rawLu.directDirectives) ? rawLu.directDirectives : [],
     earthState: hydratedEarthState,
+    genealogyArchive: op8Hydrated.genealogyArchive,
+    regionalCommunities: op8Hydrated.regionalCommunities,
+    hybridCompatibilityMatrix: op8Hydrated.hybridCompatibilityMatrix,
+    culturalTraditions: hydratedTraditions,
+    constructionProjects: hydratedProjects,
+    undergroundFoundation,
   };
 }
 
@@ -510,6 +566,7 @@ export function validateAndMigrateSave(raw: unknown): SaveValidationResult {
     rawVersion !== 3 &&
     rawVersion !== 4 &&
     rawVersion !== 5 &&
+    rawVersion !== 6 &&
     rawVersion !== SAVE_SCHEMA_VERSION
   ) {
     return {
@@ -610,6 +667,7 @@ export function validateAndMigrateSave(raw: unknown): SaveValidationResult {
     (rawVersion === 3 ||
       rawVersion === 4 ||
       rawVersion === 5 ||
+      rawVersion === 6 ||
       rawVersion === SAVE_SCHEMA_VERSION) &&
     isValidLivingUniverseV3(obj.livingUniverse)
   ) {
@@ -648,9 +706,11 @@ export function validateAndMigrateSave(raw: unknown): SaveValidationResult {
     livingUniverse,
     futureSystems: {
       wildlingLineagesCount: livingUniverse.wildlings.length,
-      homieSettlementsCount: 1,
+      homieSettlementsCount: livingUniverse.regionalCommunities?.length ?? 1,
       familyLineagesReady: true,
       earthRealismEnabled: true,
+      livingCivilizationOps8To10: true,
+      undergroundConstructionPrepared: true,
     },
   };
 
@@ -662,7 +722,8 @@ export function validateAndMigrateSave(raw: unknown): SaveValidationResult {
       rawVersion === 2 ||
       rawVersion === 3 ||
       rawVersion === 4 ||
-      rawVersion === 5
+      rawVersion === 5 ||
+      rawVersion === 6
         ? rawVersion
         : undefined,
   };
@@ -738,30 +799,71 @@ export class SaveManager {
   }
 
   /**
+   * Lightweight structural check for already-hydrated live v6 saves so frequent autosaves
+   * never reconstruct ProceduralPlanetGenerator or spike mobile RAM/CPU every 15 seconds.
+   */
+  private isHydratedCurrentSave(data: SaveData): boolean {
+    if (!data || typeof data !== 'object') return false;
+    if (data.schemaVersion !== SAVE_SCHEMA_VERSION) return false;
+    if (!isNonEmptyString(data.saveId)) return false;
+    if (!data.genesisParams || !isNonEmptyString(data.genesisParams.seed) || !isNonEmptyString(data.genesisParams.planetId)) {
+      return false;
+    }
+    if (!Array.isArray(data.discoveries)) return false;
+    const lu = data.livingUniverse;
+    if (
+      !lu ||
+      lu.version !== 3 ||
+      !isNonEmptyString(lu.seed) ||
+      !lu.earthState ||
+      lu.earthState.version !== 6 ||
+      !lu.genealogyArchive ||
+      !Array.isArray(lu.constructionProjects) ||
+      !Array.isArray(lu.wildlings) ||
+      !Array.isArray(lu.homies) ||
+      !lu.settlement
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
    * Atomically backs up the previous known-good save before writing the new snapshot.
    */
   public save(data: SaveData): { ok: boolean; savedAtIso?: string; error?: string } {
-    const validation = validateAndMigrateSave(data);
-    if (!validation.valid || !validation.data) {
-      return { ok: false, error: validation.error ?? 'Save validation failed.' };
+    let validatedData: SaveData;
+    if (this.isHydratedCurrentSave(data)) {
+      validatedData = data;
+    } else {
+      const validation = validateAndMigrateSave(data);
+      if (!validation.valid || !validation.data) {
+        return { ok: false, error: validation.error ?? 'Save validation failed.' };
+      }
+      validatedData = validation.data;
     }
 
     const now = new Date().toISOString();
     const toPersist: SaveData = {
-      ...validation.data,
+      ...validatedData,
       updatedAtIso: now,
       progress: {
-        ...validation.data.progress,
+        ...validatedData.progress,
         lastPlayedAtIso: now,
       },
     };
 
     try {
-      const existing = this.storage.getItem(PRIMARY_SAVE_KEY);
-      if (existing) {
-        this.storage.setItem(BACKUP_SAVE_KEY, existing);
+      const serialized = JSON.stringify(toPersist);
+      try {
+        const existing = this.storage.getItem(PRIMARY_SAVE_KEY);
+        if (existing) {
+          this.storage.setItem(BACKUP_SAVE_KEY, existing);
+        }
+      } catch {
+        // On tight mobile storage quotas, do not block saving the primary snapshot if backup copy fails.
       }
-      this.storage.setItem(PRIMARY_SAVE_KEY, JSON.stringify(toPersist));
+      this.storage.setItem(PRIMARY_SAVE_KEY, serialized);
       return { ok: true, savedAtIso: now };
     } catch (err) {
       return {
