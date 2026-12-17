@@ -162,8 +162,27 @@ export const ConstructionPanel: React.FC<ConstructionPanelProps> = ({
                       {proj.stage.replace(/_/g, ' ')}
                     </span>
                     <span className="text-[10px] text-slate-400">{proj.regionName}</span>
+                    {proj.ownerName && (
+                      <span className="text-[10px] text-amber-200/90 font-mono-data">
+                        Owner: {proj.ownerName} ({proj.ownerType ?? 'community'})
+                      </span>
+                    )}
+                    {(proj.treasuryFundedCurrency ?? 0) > 0 && (
+                      <span className="text-[10px] text-emerald-300 font-mono-data">
+                        Treasury +{Math.round(proj.treasuryFundedCurrency ?? 0)}
+                      </span>
+                    )}
                   </div>
                   <p className="text-[11px] text-slate-300 mt-0.5">{proj.purpose}</p>
+                  {proj.materialContributors && proj.materialContributors.length > 0 && (
+                    <div className="text-[10px] text-sky-300/90 mt-0.5">
+                      Homie Contributions:{' '}
+                      {proj.materialContributors
+                        .slice(-3)
+                        .map((c) => `${c.homieName} (+${c.amount} ${c.materialId.replace(/^mat-/, '').replace(/-/g, ' ')})`)
+                        .join(' · ')}
+                    </div>
+                  )}
                 </div>
                 <button
                   type="button"

@@ -214,6 +214,8 @@ export class PlanetViewport {
   private underwaterStage: UnderwaterStageArtifacts | null = null;
   private savedOrbitalCameraPos = new THREE.Vector3(0.85, 1.5, 7.3);
   private scaleTelemetryAccum = 0;
+  private lastScaleTelemetrySig = '';
+  private lastSolarBucket = -1;
 
   private keysHeld = new Set<string>();
 
@@ -270,7 +272,9 @@ export class PlanetViewport {
     this.scene.background = new THREE.Color('#030712');
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envRenderTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    const roomEnv = new RoomEnvironment();
+    this.envRenderTarget = pmrem.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
     this.scene.environment = this.envRenderTarget.texture;
     this.scene.environmentIntensity = 0.52;
     pmrem.dispose();
@@ -437,11 +441,17 @@ export class PlanetViewport {
   public updatePlanet(
     params: PlanetGenerationParams,
     discoveredIds: ReadonlyArray<string>,
+    nextLivingState?: LivingUniverseState,
   ): void {
-    this.generator = new ProceduralPlanetGenerator(params);
-    if (this.livingState?.foodWeb.habitatSculptEdits?.length) {
-      this.generator.setHabitatSculptEdits(this.livingState.foodWeb.habitatSculptEdits);
+    if (nextLivingState) {
+      this.livingState = nextLivingState;
     }
+    this.generator = new ProceduralPlanetGenerator(params);
+    const edits = this.livingState?.foodWeb.habitatSculptEdits ?? [];
+    if (edits.length) {
+      this.generator.setHabitatSculptEdits(edits);
+    }
+    this.hydratedSculptSignature = edits.map((e) => e.id).join('|');
     this.features = this.generator.generateDiscoverableFeatures();
     this.discoveredIds = new Set(discoveredIds);
     this.rebuildPlanet();
@@ -1067,7 +1077,11 @@ export class PlanetViewport {
       this.solarEmitAccum += dt;
       if (this.solarEmitAccum >= 1.0) {
         this.solarEmitAccum = 0;
-        this.callbacks.onSolarTimeUpdate?.(this.envState.solarTimeHours);
+        const solarBucket = Math.floor(this.envState.solarTimeHours * 12);
+        if (solarBucket !== this.lastSolarBucket) {
+          this.lastSolarBucket = solarBucket;
+          this.callbacks.onSolarTimeUpdate?.(this.envState.solarTimeHours);
+        }
       }
     }
 
@@ -1136,7 +1150,9 @@ export class PlanetViewport {
         this.envRenderTarget = null;
       }
       const pmrem = new THREE.PMREMGenerator(this.renderer);
-      this.envRenderTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+      const roomEnv = new RoomEnvironment();
+      this.envRenderTarget = pmrem.fromScene(roomEnv, 0.04);
+      roomEnv.dispose();
       this.scene.environment = this.envRenderTarget.texture;
       pmrem.dispose();
 
@@ -1434,9 +1450,10 @@ export class PlanetViewport {
     let activeParticles = 0;
     let animCpuMs = 0;
 
-    if (this.underwaterStage) {
-      this.underwaterStage.update(this.elapsedSeconds, motionDt);
-    }
+    try {
+      if (this.underwaterStage) {
+        this.underwaterStage.update(this.elapsedSeconds, motionDt);
+      }
 
     if (this.planetArtifacts && !this.underwaterStage) {
       // Hold planet rock-steady while touching/dragging, gliding on inertia, flying to a target, following a Wildling, in cutaway, or inspecting up close
@@ -1662,37 +1679,49 @@ export class PlanetViewport {
       }
     }
 
-    const scaleTelem = this.getScaleTelemetry();
-    this.scaleTelemetryAccum += dt;
-    if (this.scaleTelemetryAccum >= 0.35) {
-      this.scaleTelemetryAccum = 0;
-      this.callbacks.onScaleTelemetryUpdate?.(scaleTelem);
+      const scaleTelem = this.getScaleTelemetry();
+      this.scaleTelemetryAccum += dt;
+      if (this.scaleTelemetryAccum >= 0.35) {
+        this.scaleTelemetryAccum = 0;
+        const altBucket = scaleTelem.underwaterActive
+          ? Math.round(scaleTelem.altitudeKm * 100)
+          : Math.round(scaleTelem.altitudeKm / 10) * 10;
+        const nextSig = `${altBucket}|${scaleTelem.scaleTier}|${scaleTelem.overlayMode}|${scaleTelem.cutawayActive ? 1 : 0}|${scaleTelem.underwaterActive ? 1 : 0}|${scaleTelem.underwaterInfo?.zoneName ?? ''}`;
+        if (nextSig !== this.lastScaleTelemetrySig) {
+          this.lastScaleTelemetrySig = nextSig;
+          this.callbacks.onScaleTelemetryUpdate?.(scaleTelem);
+        }
+      }
+
+      this.perfMonitor.recordRenderedFrame({
+        nowMs: frameEnd,
+        cpuUpdateMs,
+        animCpuMs,
+        renderPassMs,
+        activeAnimations,
+        visibleActors,
+        activeParticles,
+        activeHomies: this.livingState ? this.livingState.homies.length : 0,
+        renderScale: this.renderer.getPixelRatio(),
+        adaptiveQualityState: this.adaptiveQualityState,
+        drawCalls: this.renderer.info.render.calls,
+        triangles: this.renderer.info.render.triangles,
+        altitudeKm: scaleTelem.altitudeKm,
+        scaleTier: scaleTelem.scaleTier,
+        overlayMode: scaleTelem.overlayMode,
+        cutawayActive: scaleTelem.cutawayActive,
+        underwaterActive: scaleTelem.underwaterActive,
+      });
+    } catch (err) {
+      console.error('Recovered from transient PlanetViewport frame tick error:', err);
     }
 
-    this.perfMonitor.recordRenderedFrame({
-      nowMs: frameEnd,
-      cpuUpdateMs,
-      animCpuMs,
-      renderPassMs,
-      activeAnimations,
-      visibleActors,
-      activeParticles,
-      activeHomies: this.livingState ? this.livingState.homies.length : 0,
-      renderScale: this.renderer.getPixelRatio(),
-      adaptiveQualityState: this.adaptiveQualityState,
-      drawCalls: this.renderer.info.render.calls,
-      triangles: this.renderer.info.render.triangles,
-      altitudeKm: scaleTelem.altitudeKm,
-      scaleTier: scaleTelem.scaleTier,
-      overlayMode: scaleTelem.overlayMode,
-      cutawayActive: scaleTelem.cutawayActive,
-      underwaterActive: scaleTelem.underwaterActive,
-    });
-
-    if (this.isSoftwareGl) {
-      this.afterDraw(this.tick);
-    } else {
-      this.frameId = requestAnimationFrame(this.tick);
+    if (!this.disposed && !this.contextLost) {
+      if (this.isSoftwareGl) {
+        this.afterDraw(this.tick);
+      } else {
+        this.frameId = requestAnimationFrame(this.tick);
+      }
     }
   };
 

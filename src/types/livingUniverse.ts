@@ -763,6 +763,15 @@ export interface HomieIndividual {
   /** Operation 10 — Active construction project assignment */
   activeConstructionProjectId?: string | null;
   activeConstructionRole?: ConstructionRole | null;
+  /** Operations 12–15 — Exact calendar birth date, Individual Economy, Royal Status & Opinion */
+  birthDate?: WorldCalendarDate;
+  isPlayerCharacter?: boolean;
+  isRoyalSpouse?: boolean;
+  royalTitle?: RoyalTitle | null;
+  householdId?: string;
+  economicProfile?: HomieEconomicProfile;
+  loyaltyToCrown?: number; // 0..100
+  rulerMemorySummary?: string | null;
   activity: HomieActivity;
   statusLine: string;
   knownKnowledgeIds: string[];
@@ -770,6 +779,14 @@ export interface HomieIndividual {
   memories: string[];
   relationships: HomieRelationship[];
   organizationId: string | null;
+  /** Master Evolution — Clan membership, physical carried load & personal perception/learning */
+  clanId?: string;
+  carriedLoad?: {
+    resourceKey: ResourceItemKey;
+    amount: number;
+    freshnessPct?: number;
+  } | null;
+  personalKnowledge?: HomiePersonalKnowledge;
   /** Operation 4 Homie Ecosystem Science tracking */
   activeObservationTargetId?: string | null;
   activeObservationCoords?: GeoCoordinates | null;
@@ -1207,7 +1224,9 @@ export interface LivingUniverseState {
   foundingArrival?: { method: 'transport'; vehicleName: string; status: 'landed' | 'operational' | 'decommissioned'; landedDay: number; coords: GeoCoordinates; history: string };
   seed: string;
   paused: boolean;
-  timeScale: 1 | 3;
+  timeScale: SimulationSpeed | 3;
+  /** Operation 11 — Single Authoritative Universal Simulation Clock & Offline Checkpoints */
+  simulationClock?: SimulationClockState;
   environment: WorldEnvironmentSimState;
   ecosystem: EcosystemMetrics;
   foodWeb: FoodWebState;
@@ -1244,19 +1263,48 @@ export interface LivingUniverseState {
   /** Operation 10 — Real Resource-Consuming Living Construction & Underground Foundation */
   constructionProjects?: ConstructionProjectRecord[];
   undergroundFoundation?: UndergroundConstructionFoundation;
+  /** Operation 12 — Individual Wealth, Households, Autonomous Businesses & Audited Double-Entry Ledger */
+  households?: HouseholdRecord[];
+  businesses?: HomieBusinessRecord[];
+  auditedLedger?: EconomicTransactionRecord[];
+  /** Operations 13–14 — Player Royal Character, Kingdom Dynasty, Treasury, Taxation & Succession */
+  royalDynasty?: RoyalDynastyState;
+  royalTreasury?: RoyalTreasuryState;
+  taxPolicy?: TaxPolicyState;
+  kingdomSentiment?: KingdomSentimentState;
+  playerCharacterConfig?: PlayerCharacterCreationConfig;
+  /** Master Evolution — 6 Founding Clans, Physical Stockpiles, Cam Direct Control, 3-Layer Learning, Wildlife Encounters & Diagnostics */
+  clans?: ClanRecord[];
+  physicalStockpiles?: PhysicalStockpileRecord[];
+  playerControl?: PlayerControlState;
+  resourceAudit?: ResourceAuditTelemetry;
+  homieWildlingEncounters?: HomieWildlingEncounterRecord[];
+  learningTelemetry?: LearningTelemetryState;
+  diagnosticLog?: DiagnosticLogEntry[];
 }
 
 // ============================================================================
-// OPERATION 8 — LIVING POPULATION, GENETICS, COLD ADAPTATION & GENEALOGY TYPES
+// OPERATION 8 & 15 — LIVING POPULATION, GENETICS, LIFE CYCLES (0-120) & GENEALOGY TYPES
 // ============================================================================
 
-export type HomieLifeStage = 'infant' | 'child' | 'adolescent' | 'adult' | 'elder';
+export type HomieLifeStage =
+  | 'newborn'
+  | 'infant'
+  | 'child'
+  | 'adolescent'
+  | 'young_adult'
+  | 'adult'
+  | 'mature_adult'
+  | 'elder'
+  | 'deceased';
 
 export type HomieFounderRole =
   | 'special_origin_male'
   | 'special_origin_female'
   | 'regional_founder_male'
   | 'regional_founder_female'
+  | 'royal_founder_player'
+  | 'royal_founder_spouse'
   | 'descendant'
   | 'hybrid_descendant'
   | 'legacy_founder';
@@ -1399,6 +1447,23 @@ export interface GenealogyIndividualRecord {
   mutationNotes: string[];
   migrations: Array<{ day: number; fromRegionId: string; toRegionId: string; reason: string }>;
   notableEvents: string[];
+  /** Operations 12–15 permanent life cycle, royal status & economic estate history */
+  birthDate?: WorldCalendarDate;
+  deathDate?: WorldCalendarDate | null;
+  ageAtDeathYears?: number | null;
+  isRoyalLine?: boolean;
+  royalTitle?: RoyalTitle | null;
+  lifetimeEarnings?: number;
+  lifetimeTaxesPaid?: number;
+  finalNetWorth?: number;
+  heirIds?: string[];
+  inheritanceSummary?: string | null;
+  /** Master Evolution — Clan attribution & phenotype appearance snapshot for Family Tree */
+  clanId?: string;
+  skinHex?: string;
+  hairHex?: string;
+  eyeHex?: string;
+  tunicColorHex?: string;
 }
 
 export interface GenealogyArchive {
@@ -1565,6 +1630,17 @@ export interface ConstructionProjectRecord {
     shelterSafetyBonus?: number;
     socialMoraleBonus?: number;
   };
+  /** Operation 10 strengthened ownership, material attribution & royal treasury funding */
+  ownerType?: 'individual' | 'household' | 'community' | 'royal';
+  ownerId?: string;
+  ownerName?: string;
+  materialContributors?: Array<{
+    homieId: string;
+    homieName: string;
+    materialId: string;
+    amount: number;
+  }>;
+  treasuryFundedCurrency?: number;
   historyLog: Array<{
     day: number;
     actorName: string;
@@ -1589,4 +1665,520 @@ export interface UndergroundConstructionFoundation {
     supportsLoadBearingSupportColumns: boolean;
   };
 }
+
+// ============================================================================
+// OPERATION 11 — UNIVERSAL SIMULATION CLOCK, SPEED & OFFLINE PROGRESSION TYPES
+// ============================================================================
+
+export type SimulationSpeed = 0 | 1 | 2 | 5 | 10 | 25 | 50 | 100;
+export type ActiveSimulationSpeed = Exclude<SimulationSpeed, 0>;
+
+export interface WorldCalendarDate {
+  year: number; // 1-indexed
+  season: SeasonName;
+  dayOfSeason: number; // 1..15
+  dayOfYear: number; // 1..60
+  simDay: number; // 1-indexed continuous day
+  simHour: number; // 0..23
+  simMinute: number; // 0..59
+  formatted: string; // e.g. "Year 1 · Spring 1 · 10:30"
+}
+
+export interface SimulationClockState {
+  /** Authoritative monotonic elapsed simulation hours since Year 1 Spring 1 00:00 */
+  totalSimHours: number;
+  /** Active speed multiplier (0 = paused) */
+  speed: SimulationSpeed;
+  /** Speed restored when resuming from pause */
+  lastActiveSpeed: ActiveSimulationSpeed;
+  /** Distinguishes intentionally paused saves from running saves during offline return */
+  pausedByUser: boolean;
+  /** Real-world UTC timestamp (ms) of the last successful persisted snapshot */
+  lastSavedUtcMs: number;
+  /** Monotonic checkpoint of totalSimHours already processed (prevents duplicate catch-up events) */
+  lastProcessedCheckpointHours: number;
+  /** Real seconds per 1 in-game hour at 1x speed (explicit time conversion: 4s = 1 sim hour -> 0.25h/s) */
+  realSecondsPerSimHourAt1x: number;
+  /** Days per calendar year (4 seasons * 15 days = 60 days/year) */
+  daysPerYear: number;
+  /** Bounded list of processed idempotency keys preventing duplicate births/deaths/taxes/builds */
+  processedEventKeys: string[];
+  /** Total offline catch-up hours applied across save lifetime */
+  totalOfflineSimHoursProcessed: number;
+}
+
+export interface OfflineProgressSummary {
+  realSecondsElapsed: number;
+  savedSpeed: SimulationSpeed;
+  wasPaused: boolean;
+  simHoursSimulated: number;
+  simDaysSimulated: number;
+  simYearsSimulated: number;
+  cappedBySafetyLimit: boolean;
+  startDate: WorldCalendarDate;
+  endDate: WorldCalendarDate;
+  birthsCount: number;
+  deathsCount: number;
+  constructionsCompleted: number;
+  taxesCollectedCurrency: number;
+  treasuryDeltaCurrency: number;
+  successionEvents: string[];
+  notableHighlights: string[];
+}
+
+// ============================================================================
+// OPERATION 12 — INDIVIDUAL HOMIE WEALTH, INVENTORIES, HOUSEHOLDS & ECONOMY
+// ============================================================================
+
+export type ResourceItemKey =
+  | 'food'
+  | 'fresh_water'
+  | 'timber'
+  | 'stone_minerals'
+  | 'crafted_goods'
+  | 'clothing'
+  | 'bio_fiber'
+  | 'medicinal_herbs';
+
+export type EconomicTransactionKind =
+  | 'production'
+  | 'wage'
+  | 'trade'
+  | 'barter'
+  | 'purchase'
+  | 'construction_material'
+  | 'maintenance'
+  | 'tax_collection'
+  | 'treasury_grant'
+  | 'inheritance'
+  | 'debt_payment';
+
+export interface EconomicTransactionRecord {
+  id: string;
+  simDay: number;
+  simYear: number;
+  kind: EconomicTransactionKind;
+  fromEntityId: string;
+  fromLabel: string;
+  toEntityId: string;
+  toLabel: string;
+  currencyAmount: number;
+  resourceKey?: ResourceItemKey;
+  resourceAmount?: number;
+  unitPrice?: number;
+  taxWithheld?: number;
+  note: string;
+}
+
+export interface HomieEconomicProfile {
+  currency: number;
+  savings: number;
+  inventory: Record<ResourceItemKey, number>;
+  toolsOwned: string[];
+  propertyIds: string[];
+  businessIds: string[];
+  debts: number;
+  incomeTotal: number;
+  expensesTotal: number;
+  taxesPaidTotal: number;
+  inheritedWealthTotal: number;
+  netWorth: number;
+  occupation: string;
+  employerBusinessId: string | null;
+  recentTransactions: EconomicTransactionRecord[];
+}
+
+export interface HouseholdRecord {
+  id: string;
+  name: string;
+  regionId: string;
+  headHomieId: string;
+  memberIds: string[];
+  accessRule: 'equal_adult_access' | 'head_managed' | 'royal_household';
+  sharedCurrency: number;
+  sharedInventory: Record<ResourceItemKey, number>;
+  sharedPropertyIds: string[];
+  monthlyIncomeEstimate: number;
+  monthlyExpenseEstimate: number;
+  isRoyalHousehold: boolean;
+}
+
+export type BusinessKind =
+  | 'farmstead'
+  | 'timber_mill'
+  | 'stone_quarry'
+  | 'craft_smithy'
+  | 'apothecary'
+  | 'trading_post';
+
+export interface HomieBusinessRecord {
+  id: string;
+  name: string;
+  kind: BusinessKind;
+  regionId: string;
+  ownerId: string;
+  ownerName: string;
+  employeeIds: string[];
+  wagePerDay: number;
+  operatingCapital: number;
+  inventory: Partial<Record<ResourceItemKey, number>>;
+  outputResource: ResourceItemKey;
+  lifetimeRevenue: number;
+  lifetimeExpenses: number;
+  lifetimeTaxesPaid: number;
+  status: 'active' | 'strained' | 'thriving' | 'closed';
+  foundedDay: number;
+}
+
+// ============================================================================
+// OPERATIONS 13 & 14 — CREATE YOUR HOMIE, KINGDOM, ROYAL DYNASTY & TAXATION
+// ============================================================================
+
+export type RoyalTitle = 'King' | 'Queen' | 'Royal Consort' | 'Crown Heir' | 'Royal Scion';
+
+export interface PlayerCharacterCreationConfig {
+  name: string;
+  sex: 'male' | 'female';
+  spouseSeed: string;
+  kingdomName?: string;
+}
+
+export interface RoyalSpousePreview {
+  name: string;
+  sex: 'male' | 'female';
+  ageYears: number;
+  specialty: HomieSpecialty;
+  temperamentSummary: string;
+  appearanceSummary: string;
+  strengths: string[];
+  weaknesses: string[];
+  startingCurrency: number;
+  bloodlineOrigin: string;
+  goals: string[];
+  traits: HomieGeneticTraits;
+  phenotype: HomiePhenotype;
+}
+
+export type TaxCategoryId =
+  | 'currency_income'
+  | 'food_production'
+  | 'agriculture'
+  | 'timber_plants'
+  | 'stone_minerals'
+  | 'crafted_goods'
+  | 'trade_business'
+  | 'other_resources';
+
+export interface RoyalLawRecord {
+  id: string;
+  name: string;
+  description: string;
+  enacted: boolean;
+  enactedDay: number | null;
+  loyaltyDelta: number;
+  productivityDeltaPct: number;
+  treasuryUpkeepPerDay: number;
+}
+
+export interface TaxPolicyState {
+  /** Global tax rate from 1% to 100% */
+  globalRatePct: number;
+  /** Optional independent category overrides (1% to 100%) */
+  categoryOverrides: Partial<Record<TaxCategoryId, number>>;
+  laws: RoyalLawRecord[];
+  lastPolicyChangeDay: number;
+}
+
+export interface TaxCollectionRecord {
+  id: string;
+  simDay: number;
+  simYear: number;
+  homieId: string;
+  homieName: string;
+  householdId: string;
+  category: TaxCategoryId;
+  unit: 'currency' | ResourceItemKey;
+  taxableAmount: number;
+  ratePct: number;
+  amountCollected: number;
+  amountRemaining: number;
+  transferredToTreasury: number;
+}
+
+export interface TreasuryExpenditureRecord {
+  id: string;
+  simDay: number;
+  simYear: number;
+  purpose: 'public_project' | 'construction_support' | 'community_aid' | 'law_upkeep';
+  targetLabel: string;
+  currencySpent: number;
+  resourceKey?: ResourceItemKey;
+  resourceSpent?: number;
+  note: string;
+}
+
+export interface RoyalTreasuryState {
+  currency: number;
+  resources: Record<ResourceItemKey, number>;
+  totalTaxCurrencyCollected: number;
+  totalTaxResourcesCollected: number;
+  totalSpentCurrency: number;
+  taxLedger: TaxCollectionRecord[];
+  expenditureLedger: TreasuryExpenditureRecord[];
+}
+
+export type RebellionRiskLevel =
+  | 'calm'
+  | 'grumbling'
+  | 'protests'
+  | 'tax_strike'
+  | 'open_rebellion'
+  | 'overthrown';
+
+export interface KingdomSentimentState {
+  loyaltyScore: number; // 0..100
+  unrestScore: number; // 0..100
+  productivityMultiplier: number; // 0.32..1.18
+  tradeActivityMultiplier: number; // 0.25..1.20
+  savingsIncentiveMultiplier: number; // 0.20..1.25
+  migrationPressure: number; // 0..100
+  rebellionRisk: RebellionRiskLevel;
+  overthrown: boolean;
+  recentConsequenceNote: string;
+}
+
+export interface RulerReignRecord {
+  homieId: string;
+  name: string;
+  title: 'King' | 'Queen';
+  generation: number;
+  reignStartDay: number;
+  reignStartYear: number;
+  reignEndDay: number | null;
+  reignEndYear: number | null;
+  causeOfEnd: string | null;
+}
+
+export interface RoyalDynastyState {
+  kingdomName: string;
+  dynastyName: string;
+  royalBloodlineId: string;
+  royalHouseholdId: string;
+  foundedDay: number;
+  foundedYear: number;
+  playerFounderId: string;
+  consortFounderId: string;
+  currentRulerId: string | null;
+  currentRulerTitle: 'King' | 'Queen' | 'Interregnum';
+  currentConsortId: string | null;
+  successionRule: 'eldest_child_primogeniture';
+  heirLineIds: string[];
+  inInterregnum: boolean;
+  interregnumNote: string | null;
+  rulerHistory: RulerReignRecord[];
+}
+
+// ============================================================================
+// MASTER EVOLUTION — 6 FOUNDING CLANS, PHYSICAL STOCKPILES, CAM DIRECT CONTROL,
+// 3-LAYER SELF-LEARNING, WILDLIFE ENCOUNTERS & DEVELOPER DIAGNOSTICS
+// ============================================================================
+
+export type ClanSettlementTier = 'camp' | 'hearth' | 'hamlet' | 'village' | 'town';
+
+export type ClanDiplomacyStatus = 'allied' | 'trade_partners' | 'friendly' | 'neutral' | 'tense' | 'rival';
+
+export type FoodPreservationMethod = 'raw' | 'dried' | 'smoked' | 'salted' | 'cold_cellar';
+
+export type StockpileKind =
+  | 'timber_yard'
+  | 'stone_quarry_pile'
+  | 'food_granary'
+  | 'water_cistern'
+  | 'ore_depot'
+  | 'workshop_rack';
+
+export interface ClanCulturalKnowledge {
+  id: string;
+  title: string;
+  domain: 'preservation' | 'ecology' | 'construction' | 'crafting' | 'medicine' | 'social';
+  strengthPct: number; // 0..100 — decays if unpracticed, strengthened by practice/teaching
+  practitionerIds: string[];
+  discoveredDay: number;
+  lastPracticedDay: number;
+  transmissionCount: number;
+  failedTransmissions: number;
+  practicalEffect: string;
+  preservationUnlock?: FoodPreservationMethod;
+}
+
+export interface ClanDiplomacyLink {
+  targetClanId: string;
+  status: ClanDiplomacyStatus;
+  trustScore: number; // 0..100
+  tradeCount: number;
+  crossClanMarriages: number;
+  lastInteractionDay: number;
+  note: string;
+}
+
+export interface ClanRecord {
+  id: string;
+  name: string;
+  isRoyalClan: boolean;
+  bloodlineId: string;
+  regionId: string;
+  regionLabel: string;
+  biome: BiomeType;
+  homeCoords: GeoCoordinates;
+  temperatureC: number;
+  habitabilityIndex: number;
+  founderIds: string[];
+  founderNames: string[];
+  foundedDay: number;
+  arrivalVehicleName: string;
+  arrivalSummary: string;
+  bannerColorHex: string;
+  accentColorHex: string;
+  memberIds: string[];
+  livingCount: number;
+  historicalTotalCount: number;
+  birthsCount: number;
+  deathsCount: number;
+  migrationsIn: number;
+  migrationsOut: number;
+  settlementTier: ClanSettlementTier;
+  territoryRadiusDeg: number;
+  activePreservationMethod: FoodPreservationMethod;
+  culturalKnowledge: ClanCulturalKnowledge[];
+  knownSpeciesAttitudes: Partial<Record<FunctionalSpeciesId, 'useful' | 'caution' | 'hazardous' | 'neutral'>>;
+  diplomacy: Record<string, ClanDiplomacyLink>;
+  extinct: boolean;
+  extinctDay?: number | null;
+  splitFromClanId?: string | null;
+  historyLog: Array<{ day: number; event: string }>;
+}
+
+export interface PhysicalStockpileRecord {
+  id: string;
+  clanId: string;
+  regionId: string;
+  label: string;
+  kind: StockpileKind;
+  resourceKey: ResourceItemKey;
+  coords: GeoCoordinates;
+  quantity: number;
+  capacity: number;
+  /** 0..1 ratio directly driving 3D stockpile mesh stack height/fill visuals */
+  visualFillRatio: number;
+  /** 0..100 freshness (primarily for food; 100 for durable goods) */
+  freshnessPct: number;
+  preservationMethod: FoodPreservationMethod;
+  spoiledTotal: number;
+  lastUpdatedDay: number;
+}
+
+export type DirectOrderKind =
+  | 'move_to'
+  | 'gather'
+  | 'store_stockpile'
+  | 'eat_drink'
+  | 'rest'
+  | 'socialize_teach'
+  | 'inspect_wildling'
+  | 'work_construction';
+
+export interface DirectHomieOrder {
+  id: string;
+  kind: DirectOrderKind;
+  label: string;
+  targetCoords: GeoCoordinates;
+  targetResource?: ResourceItemKey;
+  targetEntityId?: string;
+  issuedDay: number;
+  issuedSimHour: number;
+  progressPct: number; // 0..100
+  statusNote: string;
+}
+
+export interface PlayerControlState {
+  controlledHomieId: string | null;
+  mode: 'autonomous' | 'direct';
+  activeOrder: DirectHomieOrder | null;
+  orderHistory: Array<{ day: number; summary: string }>;
+}
+
+export interface HomiePersonalKnowledge {
+  knownFoodCoords: GeoCoordinates[];
+  knownWaterCoords: GeoCoordinates[];
+  knownHazardCoords: GeoCoordinates[];
+  speciesAwareness: Partial<
+    Record<
+      FunctionalSpeciesId,
+      {
+        encounters: number;
+        assessment: 'useful' | 'caution' | 'hazardous' | 'neutral';
+        lastSeenDay: number;
+      }
+    >
+  >;
+  experimentCount: number;
+  failedExperiments: number;
+  successfulDiscoveries: number;
+  practiceMasteryBonusPct: number; // 0..35 earned purely through practice/learning
+}
+
+export interface HomieWildlingEncounterRecord {
+  id: string;
+  day: number;
+  hour: number;
+  homieId: string;
+  homieName: string;
+  clanId: string;
+  wildlingId: string;
+  wildlingName: string;
+  speciesId: FunctionalSpeciesId;
+  kind:
+    | 'waterhole_sighting'
+    | 'curious_camp_visit'
+    | 'predator_alert'
+    | 'pollination_observation'
+    | 'habitat_disturbance'
+    | 'protective_coexistence';
+  outcome: string;
+  learnedAttitude: 'useful' | 'caution' | 'hazardous' | 'neutral';
+}
+
+export interface LearningTelemetryState {
+  personalExperimentsTotal: number;
+  personalBreakthroughsTotal: number;
+  socialTeachingAttempts: number;
+  socialTeachingSuccesses: number;
+  socialTeachingMisunderstandings: number;
+  culturalTechniquesAdopted: number;
+  culturalTechniquesDecayed: number;
+}
+
+export interface ResourceAuditTelemetry {
+  totalCreated: number;
+  totalConsumed: number;
+  totalTransferred: number;
+  totalSpoiled: number;
+  negativeClampFixes: number;
+  conservationOk: boolean;
+  lastReconciledDay: number;
+  stuckAgentCount: number;
+  aiDecisionsLastTick: number;
+  failedActionsCount: number;
+}
+
+export interface DiagnosticLogEntry {
+  id: string;
+  simDay: number;
+  category: 'sim' | 'ai' | 'resource' | 'spoilage' | 'clan' | 'wildlife' | 'control' | 'save' | 'error';
+  severity: 'info' | 'warn' | 'error';
+  entityId?: string;
+  message: string;
+}
+
+
 

@@ -9,6 +9,7 @@ import type {
 import type {
   HabitatSculptEdit,
   LivingUniverseState,
+  PlayerCharacterCreationConfig,
   WildlingIndividual,
 } from '../types/livingUniverse';
 import { DEFAULT_GENESIS_PARAMS, ProceduralPlanetGenerator } from '../procedural/planetGenerator';
@@ -34,14 +35,31 @@ import { spawnMissingSpeciesCohorts } from '../simulation/wildlingBiology';
 import { DEFAULT_TOUCH_CAMERA_SETTINGS } from '../engine/touchCameraController';
 import { hydratePlanetaryEarthState } from '../planetary/planetaryIntegration';
 import { MATERIAL_PHYSICS_LIBRARY } from '../planetary/resourceGeology';
-import { hydrateOp8StateForLegacySave } from '../simulation/homieGenetics';
+import {
+  MAX_HOMIE_AGE_YEARS,
+  getHomieLifeStage,
+  hydrateOp8StateForLegacySave,
+} from '../simulation/homieGenetics';
 import { createInitialCulturalTraditions } from '../simulation/homieIntelligence';
 import {
   createInitialConstructionProjects,
   createUndergroundConstructionFoundation,
 } from '../simulation/livingConstruction';
+import { createBirthDateFromAge, hydrateSimulationClock } from '../simulation/simulationClock';
+import {
+  createInitialRoyalTreasury,
+  createInitialTaxPolicy,
+  evaluateKingdomSentiment,
+} from '../simulation/royalDynasty';
+import { initializeEconomyEntities } from '../simulation/homieEconomy';
+import { createInitialPlayerControl, hydrateClansForSave } from '../simulation/clansAndControl';
+import {
+  createInitialResourceAudit,
+  hydratePhysicalStockpiles,
+} from '../simulation/physicalStockpiles';
+import { createInitialLearningTelemetry } from '../simulation/livingEcologyLearning';
 
-export const SAVE_SCHEMA_VERSION = 7 as const;
+export const SAVE_SCHEMA_VERSION = 9 as const;
 export const PRIMARY_SAVE_KEY = 'microverse_living_worlds_save_v1';
 export const BACKUP_SAVE_KEY = 'microverse_living_worlds_save_backup_v1';
 
@@ -120,6 +138,7 @@ export function createInitialSaveData(
   customParams?: Partial<PlanetGenerationParams>,
   graphicsPreset: GraphicsPresetId = 'medium',
   startingCoords?: import('../types/game').GeoCoordinates,
+  playerConfig?: PlayerCharacterCreationConfig,
 ): SaveData {
   const now = new Date().toISOString();
   const genesisParams: PlanetGenerationParams = {
@@ -131,7 +150,7 @@ export function createInitialSaveData(
     },
   };
   const generator = new ProceduralPlanetGenerator(genesisParams);
-  const livingUniverse = createInitialLivingUniverse(generator, startingCoords);
+  const livingUniverse = createInitialLivingUniverse(generator, startingCoords, playerConfig);
 
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -153,11 +172,15 @@ export function createInitialSaveData(
     livingUniverse,
     futureSystems: {
       wildlingLineagesCount: livingUniverse.wildlings.length,
-      homieSettlementsCount: livingUniverse.regionalCommunities?.length ?? 5,
+      homieSettlementsCount: livingUniverse.clans?.length ?? livingUniverse.regionalCommunities?.length ?? 6,
       familyLineagesReady: true,
       earthRealismEnabled: true,
       livingCivilizationOps8To10: true,
+      livingCivilizationOps10To15: true,
       undergroundConstructionPrepared: true,
+      sixFoundingClansEnabled: true,
+      physicalStockpilesEnabled: true,
+      threeLayerLearningEnabled: true,
     },
   };
 }
@@ -280,6 +303,7 @@ function sanitizeSculptEdits(raw: unknown): HabitatSculptEdit[] {
 function hydrateLivingUniverseForOp4(
   rawLu: LivingUniverseState,
   generator: ProceduralPlanetGenerator,
+  updatedAtIso?: string,
 ): LivingUniverseState {
   const seed = rawLu.seed;
   const sculptEdits = sanitizeSculptEdits(rawLu.foodWeb?.habitatSculptEdits);
@@ -457,9 +481,86 @@ function hydrateLivingUniverseForOp4(
   const undergroundFoundation =
     rawLu.undergroundFoundation ?? createUndergroundConstructionFoundation();
 
+  // Operations 10-15 idempotent hydration (preserves legacy 6-founder & 10-founder rosters untouched!)
+  const simulationClock = hydrateSimulationClock(
+    rawLu.simulationClock,
+    rawLu.environment?.simDay ?? 1,
+    rawLu.environment?.simHour ?? 10.5,
+    Boolean(rawLu.paused),
+    rawLu.timeScale ?? 1,
+    updatedAtIso,
+  );
+
+  const homiesWithLifecycles = homiesWithCulture.map((h) => {
+    const safeAge = Math.min(MAX_HOMIE_AGE_YEARS, Math.max(0, isFiniteNumber(h.ageYears) ? h.ageYears : 25));
+    return {
+      ...h,
+      ageYears: safeAge,
+      lifeStage: getHomieLifeStage(safeAge, true),
+      birthDate: h.birthDate ?? createBirthDateFromAge(simulationClock.totalSimHours, safeAge),
+    };
+  });
+
+  const econEntities = initializeEconomyEntities({
+    homies: homiesWithLifecycles,
+    regionalCommunities: op8Hydrated.regionalCommunities,
+    constructionProjects: hydratedProjects,
+    economy: hydratedEconomy,
+    simDay: rawLu.environment?.simDay ?? 1,
+    seed,
+    existingHouseholds: rawLu.households,
+    existingBusinesses: rawLu.businesses,
+  });
+
+  const hydratedTaxPolicy = rawLu.taxPolicy ?? createInitialTaxPolicy();
+  const hydratedRoyalTreasury = rawLu.royalTreasury ?? createInitialRoyalTreasury();
+  const hydratedKingdomSentiment =
+    rawLu.kingdomSentiment ??
+    evaluateKingdomSentiment(hydratedTaxPolicy, econEntities.homies, undefined, 1);
+
+  // Master Evolution (v9) lossless hydration — preserves legacy 6-founder & 10-founder rosters untouched
+  const hydratedClanPack = hydrateClansForSave({
+    existingClans: rawLu.clans,
+    generator,
+    regionalCommunities: op8Hydrated.regionalCommunities,
+    homies: econEntities.homies,
+    archive: op8Hydrated.genealogyArchive,
+    royalDynasty: rawLu.royalDynasty,
+  });
+
+  const hydratedStockpiles = hydratePhysicalStockpiles(
+    rawLu.physicalStockpiles,
+    hydratedClanPack.clans,
+    rawLu.environment?.simDay ?? 1,
+  );
+
+  const hydratedPlayerControl =
+    rawLu.playerControl && typeof rawLu.playerControl === 'object'
+      ? {
+          ...createInitialPlayerControl(hydratedClanPack.homies),
+          ...rawLu.playerControl,
+          orderHistory: Array.isArray(rawLu.playerControl.orderHistory)
+            ? rawLu.playerControl.orderHistory.slice(0, 20)
+            : [],
+        }
+      : createInitialPlayerControl(hydratedClanPack.homies);
+
+  const hydratedResourceAudit =
+    rawLu.resourceAudit && typeof rawLu.resourceAudit === 'object'
+      ? { ...createInitialResourceAudit(), ...rawLu.resourceAudit }
+      : createInitialResourceAudit();
+
+  const hydratedLearningTelemetry =
+    rawLu.learningTelemetry && typeof rawLu.learningTelemetry === 'object'
+      ? { ...createInitialLearningTelemetry(), ...rawLu.learningTelemetry }
+      : createInitialLearningTelemetry();
+
   return {
     ...rawLu,
     version: 3,
+    paused: simulationClock.pausedByUser,
+    timeScale: simulationClock.speed,
+    simulationClock,
     ecosystem: {
       ...rawLu.ecosystem,
       wildlingCount: mergedWildlings.length,
@@ -482,10 +583,10 @@ function hydrateLivingUniverseForOp4(
     },
     settlement: {
       ...hydratedSettlement,
-      populationCount: homiesWithCulture.length,
+      populationCount: hydratedClanPack.homies.length,
     },
     wildlings: mergedWildlings,
-    homies: homiesWithCulture,
+    homies: hydratedClanPack.homies,
     knowledge: hydratedKnowledge,
     organizations: hydratedOrgs,
     economy: hydratedEconomy,
@@ -495,12 +596,28 @@ function hydrateLivingUniverseForOp4(
     prototypeProjects: Array.isArray(rawLu.prototypeProjects) ? rawLu.prototypeProjects : [],
     directDirectives: Array.isArray(rawLu.directDirectives) ? rawLu.directDirectives : [],
     earthState: hydratedEarthState,
-    genealogyArchive: op8Hydrated.genealogyArchive,
+    genealogyArchive: hydratedClanPack.archive,
     regionalCommunities: op8Hydrated.regionalCommunities,
     hybridCompatibilityMatrix: op8Hydrated.hybridCompatibilityMatrix,
     culturalTraditions: hydratedTraditions,
-    constructionProjects: hydratedProjects,
+    constructionProjects: econEntities.constructionProjects,
     undergroundFoundation,
+    households: econEntities.households,
+    businesses: econEntities.businesses,
+    auditedLedger: Array.isArray(rawLu.auditedLedger) ? rawLu.auditedLedger : [],
+    royalDynasty: rawLu.royalDynasty,
+    royalTreasury: hydratedRoyalTreasury,
+    taxPolicy: hydratedTaxPolicy,
+    kingdomSentiment: hydratedKingdomSentiment,
+    clans: hydratedClanPack.clans,
+    physicalStockpiles: hydratedStockpiles,
+    playerControl: hydratedPlayerControl,
+    resourceAudit: hydratedResourceAudit,
+    homieWildlingEncounters: Array.isArray(rawLu.homieWildlingEncounters)
+      ? rawLu.homieWildlingEncounters.slice(0, 60)
+      : [],
+    learningTelemetry: hydratedLearningTelemetry,
+    diagnosticLog: Array.isArray(rawLu.diagnosticLog) ? rawLu.diagnosticLog.slice(0, 80) : [],
   };
 }
 
@@ -567,6 +684,8 @@ export function validateAndMigrateSave(raw: unknown): SaveValidationResult {
     rawVersion !== 4 &&
     rawVersion !== 5 &&
     rawVersion !== 6 &&
+    rawVersion !== 7 &&
+    rawVersion !== 8 &&
     rawVersion !== SAVE_SCHEMA_VERSION
   ) {
     return {
@@ -662,16 +781,19 @@ export function validateAndMigrateSave(raw: unknown): SaveValidationResult {
   const now = new Date().toISOString();
 
   const gen = new ProceduralPlanetGenerator(mergedParams);
+  const updatedAtIsoStr = isNonEmptyString(obj.updatedAtIso) ? String(obj.updatedAtIso) : now;
   let livingUniverse: LivingUniverseState;
   if (
     (rawVersion === 3 ||
       rawVersion === 4 ||
       rawVersion === 5 ||
       rawVersion === 6 ||
+      rawVersion === 7 ||
+      rawVersion === 8 ||
       rawVersion === SAVE_SCHEMA_VERSION) &&
     isValidLivingUniverseV3(obj.livingUniverse)
   ) {
-    livingUniverse = hydrateLivingUniverseForOp4(obj.livingUniverse, gen);
+    livingUniverse = hydrateLivingUniverseForOp4(obj.livingUniverse, gen, updatedAtIsoStr);
   } else if (rawVersion === 2 && isValidLivingUniverseV2(obj.livingUniverse)) {
     livingUniverse = upgradeLivingUniverseV2ToV4(obj.livingUniverse, gen);
   } else {
@@ -682,7 +804,7 @@ export function validateAndMigrateSave(raw: unknown): SaveValidationResult {
     schemaVersion: SAVE_SCHEMA_VERSION,
     saveId: String(obj.saveId),
     createdAtIso: isNonEmptyString(obj.createdAtIso) ? String(obj.createdAtIso) : now,
-    updatedAtIso: isNonEmptyString(obj.updatedAtIso) ? String(obj.updatedAtIso) : now,
+    updatedAtIso: updatedAtIsoStr,
     activePlanetId: isNonEmptyString(obj.activePlanetId) ? String(obj.activePlanetId) : 'genesis-01',
     genesisParams: mergedParams,
     discoveries: validDiscoveries,
@@ -706,11 +828,15 @@ export function validateAndMigrateSave(raw: unknown): SaveValidationResult {
     livingUniverse,
     futureSystems: {
       wildlingLineagesCount: livingUniverse.wildlings.length,
-      homieSettlementsCount: livingUniverse.regionalCommunities?.length ?? 1,
+      homieSettlementsCount: livingUniverse.clans?.length ?? livingUniverse.regionalCommunities?.length ?? 1,
       familyLineagesReady: true,
       earthRealismEnabled: true,
       livingCivilizationOps8To10: true,
+      livingCivilizationOps10To15: true,
       undergroundConstructionPrepared: true,
+      sixFoundingClansEnabled: true,
+      physicalStockpilesEnabled: true,
+      threeLayerLearningEnabled: true,
     },
   };
 
@@ -723,7 +849,9 @@ export function validateAndMigrateSave(raw: unknown): SaveValidationResult {
       rawVersion === 3 ||
       rawVersion === 4 ||
       rawVersion === 5 ||
-      rawVersion === 6
+      rawVersion === 6 ||
+      rawVersion === 7 ||
+      rawVersion === 8
         ? rawVersion
         : undefined,
   };
@@ -815,12 +943,21 @@ export class SaveManager {
       !lu ||
       lu.version !== 3 ||
       !isNonEmptyString(lu.seed) ||
+      !lu.simulationClock ||
       !lu.earthState ||
       lu.earthState.version !== 6 ||
       !lu.genealogyArchive ||
       !Array.isArray(lu.constructionProjects) ||
+      !Array.isArray(lu.households) ||
+      !Array.isArray(lu.businesses) ||
+      !lu.taxPolicy ||
+      !lu.royalTreasury ||
       !Array.isArray(lu.wildlings) ||
       !Array.isArray(lu.homies) ||
+      !Array.isArray(lu.clans) ||
+      !Array.isArray(lu.physicalStockpiles) ||
+      !lu.playerControl ||
+      !lu.resourceAudit ||
       !lu.settlement
     ) {
       return false;
@@ -830,6 +967,7 @@ export class SaveManager {
 
   /**
    * Atomically backs up the previous known-good save before writing the new snapshot.
+   * Stamps exact UTC timestamp onto simulationClock so offline progression resumes accurately.
    */
   public save(data: SaveData): { ok: boolean; savedAtIso?: string; error?: string } {
     let validatedData: SaveData;
@@ -843,7 +981,22 @@ export class SaveManager {
       validatedData = validation.data;
     }
 
-    const now = new Date().toISOString();
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const clock = hydrateSimulationClock(
+      validatedData.livingUniverse.simulationClock,
+      validatedData.livingUniverse.environment.simDay,
+      validatedData.livingUniverse.environment.simHour,
+      validatedData.livingUniverse.paused,
+      validatedData.livingUniverse.timeScale,
+      now,
+    );
+    const stampedClock = {
+      ...clock,
+      lastSavedUtcMs: nowMs,
+      lastProcessedCheckpointHours: Math.max(clock.lastProcessedCheckpointHours, clock.totalSimHours),
+    };
+
     const toPersist: SaveData = {
       ...validatedData,
       updatedAtIso: now,
@@ -851,6 +1004,54 @@ export class SaveManager {
         ...validatedData.progress,
         lastPlayedAtIso: now,
       },
+      livingUniverse: {
+        ...validatedData.livingUniverse,
+        simulationClock: stampedClock,
+      },
+    };
+
+    const compactForTightQuota = (source: SaveData): SaveData => {
+      const lu = source.livingUniverse;
+      return {
+        ...source,
+        livingUniverse: {
+          ...lu,
+          chronicle: lu.chronicle.slice(0, 24),
+          auditedLedger: (lu.auditedLedger ?? []).slice(0, 24),
+          teachingSessions: (lu.teachingSessions ?? []).slice(0, 10),
+          homieWildlingEncounters: (lu.homieWildlingEncounters ?? []).slice(0, 16),
+          diagnosticLog: (lu.diagnosticLog ?? []).slice(0, 20),
+          royalTreasury: lu.royalTreasury
+            ? { ...lu.royalTreasury, taxLedger: lu.royalTreasury.taxLedger.slice(0, 24) }
+            : lu.royalTreasury,
+          economy: {
+            ...lu.economy,
+            exchangeLedger: (lu.economy.exchangeLedger ?? []).slice(0, 20),
+          },
+          foodWeb: {
+            ...lu.foodWeb,
+            recentEcologicalEvents: lu.foodWeb.recentEcologicalEvents.slice(0, 12),
+            evolutionHistory: (lu.foodWeb.evolutionHistory ?? []).slice(-16),
+          },
+          homies: lu.homies.map((h) => ({
+            ...h,
+            memories: h.memories.slice(0, 5),
+            shortTermMemories: h.shortTermMemories?.slice(-4),
+            longTermMemories: h.longTermMemories?.slice(-8),
+            fieldNotes: h.fieldNotes?.slice(0, 4),
+            economicProfile: h.economicProfile
+              ? {
+                  ...h.economicProfile,
+                  recentTransactions: h.economicProfile.recentTransactions.slice(0, 6),
+                }
+              : h.economicProfile,
+          })),
+          wildlings: lu.wildlings.map((w) => ({
+            ...w,
+            recentMemories: w.recentMemories.slice(0, 4),
+          })),
+        },
+      };
     };
 
     try {
@@ -863,8 +1064,22 @@ export class SaveManager {
       } catch {
         // On tight mobile storage quotas, do not block saving the primary snapshot if backup copy fails.
       }
-      this.storage.setItem(PRIMARY_SAVE_KEY, serialized);
-      return { ok: true, savedAtIso: now };
+
+      try {
+        this.storage.setItem(PRIMARY_SAVE_KEY, serialized);
+        return { ok: true, savedAtIso: now };
+      } catch {
+        // Free backup slot first and retry full snapshot before compacting historical logs.
+        try {
+          this.storage.removeItem(BACKUP_SAVE_KEY);
+          this.storage.setItem(PRIMARY_SAVE_KEY, serialized);
+          return { ok: true, savedAtIso: now };
+        } catch {
+          const compacted = compactForTightQuota(toPersist);
+          this.storage.setItem(PRIMARY_SAVE_KEY, JSON.stringify(compacted));
+          return { ok: true, savedAtIso: now };
+        }
+      }
     } catch (err) {
       return {
         ok: false,

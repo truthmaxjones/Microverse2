@@ -15,11 +15,17 @@ import type {
 import type {
   CivilizationControlMode,
   ConstructionBuildingKind,
+  DirectOrderKind,
   FunctionalSpeciesId,
   GuidancePriority,
   HabitatInterventionKind,
   HabitatSculptToolId,
   HomieTaskKind,
+  OfflineProgressSummary,
+  PlayerCharacterCreationConfig,
+  ResourceItemKey,
+  SimulationSpeed,
+  TaxCategoryId,
 } from './types/livingUniverse';
 import type { PlanetOverlayMode } from './types/planetary';
 import { ProceduralPlanetGenerator } from './procedural/planetGenerator';
@@ -39,15 +45,28 @@ import {
   executeDirectAllocation,
   interactWithWildling,
   introduceCompatibleSpecies,
+  issueDirectSovereignOrderAction,
   proposeRegionalConstructionAction,
+  runWorldOfflineCatchUp,
+  setCategoryTaxOverrideAction,
   setCivilizationControlMode,
+  setGlobalTaxRateAction,
   setGuidancePriority,
   setPlanetOverlayPreference,
+  setSimulationSpeedAction,
+  spendRoyalTreasuryAction,
   stepLivingUniverse,
   studyWildlingCompatibilityAction,
   toggleGeologicalAlerts,
+  toggleRoyalLawAction,
+  toggleSimulationPauseAction,
+  toggleSovereignControlModeAction,
   undoLastHabitatSculpt,
 } from './simulation/livingUniverseEngine';
+import {
+  MIN_REAL_SECONDS_FOR_OFFLINE_MODAL,
+  realSecondsToSimHours,
+} from './simulation/simulationClock';
 import { audioManager } from './audio/audioManager';
 import {
   PlanetViewport,
@@ -57,11 +76,12 @@ import {
 import { TitleScreen } from './ui/TitleScreen';
 import { NewGameScreen } from './ui/NewGameScreen';
 import { UniverseOverview } from './ui/UniverseOverview';
-import { ExplorationHUD } from './ui/ExplorationHUD';
+import { ExplorationHUD, type AutosaveIndicatorState } from './ui/ExplorationHUD';
 import { DiscoveryJournal } from './ui/DiscoveryJournal';
 import { SettingsModal } from './ui/SettingsModal';
 import { LivingWorldDrawer, type LivingWorldTab } from './ui/LivingWorldDrawer';
 import { PlanetScienceModal } from './ui/PlanetScienceModal';
+import { OfflineProgressModal } from './ui/OfflineProgressModal';
 import { OrientationOverlay } from './ui/OrientationOverlay';
 import { PerformanceDiagnosticsOverlay } from './ui/PerformanceDiagnosticsOverlay';
 import type { PerformanceTelemetrySnapshot } from './systems/performanceMonitor';
@@ -84,6 +104,8 @@ function loadInitialState(): { saveData: SaveData; hasExistingSave: boolean } {
 }
 
 const SESSION_SCREEN_KEY = 'microverse_active_session_screen_v1';
+const PERSISTENT_ACTIVE_SESSION_KEY = 'microverse_active_session_persistent_v1';
+const ACTIVE_SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 function shouldAutostart(): boolean {
   if (typeof window === 'undefined') return false;
@@ -101,6 +123,21 @@ function readInitialScreen(hasExistingSave: boolean): AppScreen {
     } catch {
       // Ignore restricted sessionStorage contexts
     }
+    try {
+      const rawPersistent = window.localStorage.getItem(PERSISTENT_ACTIVE_SESSION_KEY);
+      if (rawPersistent) {
+        const parsed = JSON.parse(rawPersistent) as { screen?: string; updatedAtMs?: number };
+        if (
+          parsed?.screen === 'explore' &&
+          typeof parsed.updatedAtMs === 'number' &&
+          Date.now() - parsed.updatedAtMs <= ACTIVE_SESSION_MAX_AGE_MS
+        ) {
+          return 'explore';
+        }
+      }
+    } catch {
+      // Ignore restricted localStorage contexts
+    }
   }
   return 'title';
 }
@@ -115,6 +152,18 @@ function persistSessionScreen(next: AppScreen): void {
     }
   } catch {
     // Ignore restricted sessionStorage contexts
+  }
+  try {
+    if (next === 'explore') {
+      window.localStorage.setItem(
+        PERSISTENT_ACTIVE_SESSION_KEY,
+        JSON.stringify({ screen: 'explore', updatedAtMs: Date.now() }),
+      );
+    } else if (next === 'title') {
+      window.localStorage.removeItem(PERSISTENT_ACTIVE_SESSION_KEY);
+    }
+  } catch {
+    // Ignore restricted localStorage contexts
   }
 }
 
@@ -161,6 +210,10 @@ export default function App() {
   const [sculptFeedback, setSculptFeedback] = useState<string | null>(null);
   const [planetScienceOpen, setPlanetScienceOpen] = useState(false);
   const [earthActionFeedback, setEarthActionFeedback] = useState<string | null>(null);
+  const [autosaveStatus, setAutosaveStatus] = useState<AutosaveIndicatorState>({ status: 'idle' });
+  const [offlineSummary, setOfflineSummary] = useState<OfflineProgressSummary | null>(null);
+  const offlineCheckedOnBootRef = useRef(false);
+  const offlineCatchUpRunningRef = useRef(false);
   const [scaleTelemetry, setScaleTelemetry] = useState<ScaleTelemetryUpdate>({
     altitudeKm: 14800,
     scaleTier: 'orbital',
@@ -215,13 +268,76 @@ export default function App() {
     persistSessionScreen(screen);
   }, [screen]);
 
-  // Flush save immediately if the tab is backgrounded or discarded by mobile OS
+  // Honest save persistence helper: ONLY displays "Saved" after storage write returns ok: true
+  const commitSave = useCallback((next: SaveData) => {
+    setAutosaveStatus({ status: 'saving' });
+    const res = saveManager.save(next);
+    if (res.ok) {
+      setHasExistingSave(true);
+      const dt = res.savedAtIso ? new Date(res.savedAtIso) : new Date();
+      const timeLabel = `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+      setAutosaveStatus({ status: 'saved', timeLabel });
+    } else {
+      setAutosaveStatus({ status: 'error', error: res.error ?? 'Save failed' });
+    }
+    return res;
+  }, []);
+
+  // Deterministic offline progression catch-up (respects paused saves, guarded against re-entrancy and errors)
+  const runOfflineCatchUpIfNeeded = useCallback(() => {
+    if (offlineCatchUpRunningRef.current) return;
+    offlineCatchUpRunningRef.current = true;
+    try {
+      const current = saveDataRef.current;
+      const gen = generatorRef.current;
+      const result = runWorldOfflineCatchUp(current.livingUniverse, gen, {
+        nowUtcMs: Date.now(),
+        onCheckpoint: (intermediateLu) => {
+          try {
+            saveManager.save({ ...current, livingUniverse: intermediateLu });
+          } catch {
+            // Non-fatal checkpoint write failure
+          }
+        },
+      });
+      if (result.didAdvance) {
+        const updatedSave: SaveData = {
+          ...current,
+          livingUniverse: result.nextState,
+        };
+        setSaveData(updatedSave);
+        viewportRef.current?.setLivingUniverseState(result.nextState);
+        commitSave(updatedSave);
+        if (result.summary.realSecondsElapsed >= MIN_REAL_SECONDS_FOR_OFFLINE_MODAL) {
+          setOfflineSummary(result.summary);
+        }
+      }
+    } catch (err) {
+      console.error('Recovered from transient offline progression catch-up error:', err);
+    } finally {
+      offlineCatchUpRunningRef.current = false;
+    }
+  }, [commitSave]);
+
+  // Flush save immediately on backgrounding/pagehide AND catch up offline progress when returning
   useEffect(() => {
     const flushSave = () => {
-      saveManager.save(saveDataRef.current);
+      try {
+        if (screen === 'explore') {
+          persistSessionScreen('explore');
+        }
+        commitSave(saveDataRef.current);
+      } catch {
+        // Avoid throwing during pagehide/visibility transitions
+      }
     };
     const onVisibility = () => {
-      if (document.hidden) flushSave();
+      if (document.hidden) {
+        flushSave();
+      } else if (screen === 'explore') {
+        persistSessionScreen('explore');
+        runOfflineCatchUpIfNeeded();
+      }
     };
     window.addEventListener('pagehide', flushSave);
     document.addEventListener('visibilitychange', onVisibility);
@@ -229,7 +345,15 @@ export default function App() {
       window.removeEventListener('pagehide', flushSave);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [commitSave, runOfflineCatchUpIfNeeded, screen]);
+
+  // Trigger offline catch-up once when entering explore on a loaded existing save
+  useEffect(() => {
+    if (screen === 'explore' && hasExistingSave && !offlineCheckedOnBootRef.current) {
+      offlineCheckedOnBootRef.current = true;
+      runOfflineCatchUpIfNeeded();
+    }
+  }, [screen, hasExistingSave, runOfflineCatchUpIfNeeded]);
 
   // Track native fullscreen and mobile orientation state
   useEffect(() => {
@@ -256,14 +380,13 @@ export default function App() {
   }, [saveData.audio]);
 
   // Persist save state helper (never silently destroys existing data)
-  const persistState = useCallback((next: SaveData) => {
-    setSaveData(next);
-    const res = saveManager.save(next);
-    if (res.ok) {
-      setHasExistingSave(true);
-    }
-    return res;
-  }, []);
+  const persistState = useCallback(
+    (next: SaveData) => {
+      setSaveData(next);
+      return commitSave(next);
+    },
+    [commitSave],
+  );
 
   // Mount Three.js PlanetViewport ONCE inside an isolated ref container
   useEffect(() => {
@@ -271,74 +394,81 @@ export default function App() {
     if (!container) return;
 
     const initialSave = saveDataRef.current;
-    const viewport = new PlanetViewport(
-      container,
-      initialSave.genesisParams,
-      initialSave.graphicsPreset,
-      initialSave.discoveries.map((d) => d.featureId),
-      {
-        onSelectRegion: (info) => {
-          audioManager.playRegionSelect();
-          setSelectedRegion(info);
-          setScanStatusMessage(null);
-          setDockExpanded(true);
-          setSaveData((prev) => {
-            const updated: SaveData = {
-              ...prev,
-              progress: {
-                ...prev.progress,
-                totalRegionsInspected: prev.progress.totalRegionsInspected + 1,
-              },
-            };
-            return updated;
-          });
-        },
-        onSelectLivingActor: (sel) => {
-          audioManager.playRegionSelect();
-          const lu = saveDataRef.current.livingUniverse;
-          if (sel.entityType === 'wildling') {
-            const w = lu.wildlings.find((item) => item.id === sel.entityId);
-            if (w) {
-              viewport.flyToCoordinates(w.coords, 3.05);
-              setLivingSelectedWildlingId(w.id);
-              setLivingDrawerTab('wildlings');
-              setLivingActionFeedback(`Inspecting ${w.speciesName} ${w.name}.`);
+    let viewport: PlanetViewport;
+    try {
+      viewport = new PlanetViewport(
+        container,
+        initialSave.genesisParams,
+        initialSave.graphicsPreset,
+        initialSave.discoveries.map((d) => d.featureId),
+        {
+          onSelectRegion: (info) => {
+            audioManager.playRegionSelect();
+            setSelectedRegion(info);
+            setScanStatusMessage(null);
+            setDockExpanded(true);
+            setSaveData((prev) => {
+              const updated: SaveData = {
+                ...prev,
+                progress: {
+                  ...prev.progress,
+                  totalRegionsInspected: prev.progress.totalRegionsInspected + 1,
+                },
+              };
+              return updated;
+            });
+          },
+          onSelectLivingActor: (sel) => {
+            audioManager.playRegionSelect();
+            const lu = saveDataRef.current.livingUniverse;
+            if (sel.entityType === 'wildling') {
+              const w = lu.wildlings.find((item) => item.id === sel.entityId);
+              if (w) {
+                viewport.flyToCoordinates(w.coords, 3.05);
+                setLivingSelectedWildlingId(w.id);
+                setLivingDrawerTab('wildlings');
+                setLivingActionFeedback(`Inspecting ${w.speciesName} ${w.name}.`);
+                setLivingDrawerOpen(true);
+              }
+            } else if (sel.entityType === 'homie') {
+              const h = lu.homies.find((item) => item.id === sel.entityId);
+              if (h) {
+                viewport.flyToCoordinates(h.coords, 3.05);
+                setLivingSelectedHomieId(h.id);
+                setLivingDrawerTab('homies');
+                setLivingActionFeedback(`Inspecting ${h.name} (${h.specialty}).`);
+                setLivingDrawerOpen(true);
+              }
+            } else if (sel.entityType === 'transport' && lu.foundingArrival) {
+              viewport.flyToCoordinates(lu.foundingArrival.coords, 3.05);
+              setLivingDrawerTab('overview');
+              setLivingActionFeedback(`${lu.foundingArrival.vehicleName}: landed on Day ${lu.foundingArrival.landedDay}. The craft remains available as the founders’ shelter and first workshop.`);
+              setLivingDrawerOpen(true);
+            } else {
+              viewport.flyToCoordinates(lu.settlement.coords, 3.25);
+              setLivingDrawerTab('overview');
+              setLivingActionFeedback(`Focused on ${lu.settlement.name}.`);
               setLivingDrawerOpen(true);
             }
-          } else if (sel.entityType === 'homie') {
-            const h = lu.homies.find((item) => item.id === sel.entityId);
-            if (h) {
-              viewport.flyToCoordinates(h.coords, 3.05);
-              setLivingSelectedHomieId(h.id);
-              setLivingDrawerTab('homies');
-              setLivingActionFeedback(`Inspecting ${h.name} (${h.specialty}).`);
-              setLivingDrawerOpen(true);
-            }
-          } else if (sel.entityType === 'transport' && lu.foundingArrival) {
-            viewport.flyToCoordinates(lu.foundingArrival.coords, 3.05);
-            setLivingDrawerTab('overview');
-            setLivingActionFeedback(`${lu.foundingArrival.vehicleName}: landed on Day ${lu.foundingArrival.landedDay}. The craft remains available as the founders’ shelter and first workshop.`);
-            setLivingDrawerOpen(true);
-          } else {
-            viewport.flyToCoordinates(lu.settlement.coords, 3.25);
-            setLivingDrawerTab('overview');
-            setLivingActionFeedback(`Focused on ${lu.settlement.name}.`);
-            setLivingDrawerOpen(true);
-          }
+          },
+          onStopFollowing: () => {
+            setFollowedWildlingId(null);
+          },
+          onSolarTimeUpdate: (hours) => {
+            setSolarTimeDisplay(hours);
+          },
+          onScaleTelemetryUpdate: (telemetry) => {
+            setScaleTelemetry(telemetry);
+          },
+          onContextLost: () => setWebglLost(true),
+          onContextRestored: () => setWebglLost(false),
         },
-        onStopFollowing: () => {
-          setFollowedWildlingId(null);
-        },
-        onSolarTimeUpdate: (hours) => {
-          setSolarTimeDisplay(hours);
-        },
-        onScaleTelemetryUpdate: (telemetry) => {
-          setScaleTelemetry(telemetry);
-        },
-        onContextLost: () => setWebglLost(true),
-        onContextRestored: () => setWebglLost(false),
-      },
-    );
+      );
+    } catch (err) {
+      console.error('Failed to initialize WebGL PlanetViewport:', err);
+      setWebglLost(true);
+      return;
+    }
 
     viewportRef.current = viewport;
     viewport.setTouchControls(initialSave.touchControls ?? DEFAULT_TOUCH_CONTROL_SETTINGS);
@@ -379,22 +509,33 @@ export default function App() {
   // Sync Living Universe actors & weather to 3D viewport whenever simulation updates
   useEffect(() => {
     viewportRef.current?.setLivingUniverseState(saveData.livingUniverse);
+    if (
+      followedWildlingIdRef.current &&
+      !saveData.livingUniverse.wildlings.some((w) => w.id === followedWildlingIdRef.current)
+    ) {
+      setFollowedWildlingId(null);
+      viewportRef.current?.setFollowedWildling(null);
+    }
   }, [saveData.livingUniverse]);
 
-  // Battery-friendly 1 Hz Living Universe simulation heartbeat (decoupled from 60Hz render loop)
+  // Authoritative Universal Clock 1 Hz heartbeat (PAUSE | 1x | 2x | 5x | 10x | 25x | 50x | 100x)
   useEffect(() => {
     if (screen !== 'explore') return;
     const timer = window.setInterval(() => {
       const current = saveDataRef.current;
-      if (current.livingUniverse.paused) return;
+      const lu = current.livingUniverse;
+      const activeSpeed = lu.paused ? 0 : (lu.simulationClock?.speed ?? lu.timeScale);
+      const deltaHours = realSecondsToSimHours(1, activeSpeed === 3 ? 2 : (activeSpeed as SimulationSpeed));
+      if (lu.paused || deltaHours <= 0) return;
+
       try {
         const gen = generatorRef.current;
-        const deltaHours = 0.25 * current.livingUniverse.timeScale;
         const focusCoords = viewportRef.current?.getCameraFocusCoords() ?? null;
         const simStart = performance.now();
-        const nextLiving = stepLivingUniverse(current.livingUniverse, gen, deltaHours, {
+        const nextLiving = stepLivingUniverse(lu, gen, deltaHours, {
           focusCoords,
           followedWildlingId: followedWildlingIdRef.current,
+          fastAggregate: activeSpeed >= 10,
         });
         const simMs = Math.max(0, performance.now() - simStart);
         const tel = nextLiving.simTelemetry;
@@ -415,14 +556,15 @@ export default function App() {
         setSaveData(nextSave);
         simTickCounterRef.current += 1;
         if (simTickCounterRef.current % 15 === 0) {
-          saveManager.save(nextSave);
+          persistSessionScreen('explore');
+          commitSave(nextSave);
         }
       } catch (err) {
         console.error('Recovered from transient Living Universe simulation tick error:', err);
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [screen]);
+  }, [screen, commitSave]);
 
   // Poll performance snapshot at 2 Hz ONLY while optional developer panel is open
   useEffect(() => {
@@ -491,8 +633,8 @@ export default function App() {
   useEffect(() => {
     if (screen === 'title') return;
     try {
-      if (!window.history.state?.mvGuard) {
-        window.history.pushState({ mvGuard: true }, '');
+      if (window.history.state?.mvGuardScreen !== screen) {
+        window.history.pushState({ mvGuard: true, mvGuardScreen: screen }, '');
       }
     } catch {
       // Ignore restricted iframe history policies
@@ -531,7 +673,7 @@ export default function App() {
       }
       if (consumed) {
         try {
-          window.history.pushState({ mvGuard: true }, '');
+          window.history.pushState({ mvGuard: true, mvGuardScreen: s.screen }, '');
         } catch {
           // Ignore restricted iframe history policies
         }
@@ -548,12 +690,21 @@ export default function App() {
   }, []);
 
   const startNewGame = useCallback(
-    (name: string, seed: string, startingCoords: GeoCoordinates) => {
+    (
+      params: PlanetGenerationParams,
+      startingCoords: GeoCoordinates,
+      graphicsPreset: GraphicsPresetId,
+      playerConfig: PlayerCharacterCreationConfig,
+    ) => {
       const next = createInitialSaveData(
-        { name, seed, archetype: 'temperate_genesis' },
-        saveDataRef.current.graphicsPreset,
+        params,
+        graphicsPreset,
         startingCoords,
+        playerConfig,
       );
+      viewportRef.current?.setGraphicsPreset(graphicsPreset);
+      offlineCheckedOnBootRef.current = true;
+      setOfflineSummary(null);
       setSelectedRegion(null);
       setRecentDiscovery(null);
       setScanStatusMessage(null);
@@ -569,19 +720,117 @@ export default function App() {
         viewportRef.current.setFollowedWildling(null);
         viewportRef.current.setSelectionMarker(null);
         viewportRef.current.setPlanetOverlayMode('natural');
-        viewportRef.current.updatePlanet(next.genesisParams, []);
-        viewportRef.current.setLivingUniverseState(next.livingUniverse);
+        viewportRef.current.updatePlanet(next.genesisParams, [], next.livingUniverse);
         setDiagnostics(viewportRef.current.getDiagnostics());
       }
       persistState(next);
       setScreen('explore');
-      // Fly camera smoothly toward the chosen founding landing site on the newly generated globe
+      // Fly camera smoothly toward the Royal Clan landing site (or primary settlement)
+      const royalClanCoords =
+        next.livingUniverse.clans?.find((c) => c.isRoyalClan)?.homeCoords ??
+        next.livingUniverse.settlement.coords;
       window.setTimeout(() => {
-        viewportRef.current?.flyToCoordinates(next.livingUniverse.settlement.coords, 4.4);
+        viewportRef.current?.flyToCoordinates(royalClanCoords, 4.4);
       }, 60);
       audioManager.startOrbitalAmbience();
       audioManager.playUiTap(1.12);
       if (window.innerWidth <= 1024 || 'ontouchstart' in window) void requestFullscreenLandscape();
+    },
+    [persistState],
+  );
+
+  const handleSetSimulationSpeed = useCallback(
+    (speed: SimulationSpeed) => {
+      audioManager.playUiTap(speed === 0 ? 0.88 : 1.05);
+      const current = saveDataRef.current;
+      const nextLu = setSimulationSpeedAction(current.livingUniverse, speed);
+      persistState({ ...current, livingUniverse: nextLu });
+    },
+    [persistState],
+  );
+
+  const handleToggleSimulationPause = useCallback(() => {
+    audioManager.playUiTap(0.96);
+    const current = saveDataRef.current;
+    const nextLu = toggleSimulationPauseAction(current.livingUniverse);
+    persistState({ ...current, livingUniverse: nextLu });
+  }, [persistState]);
+
+  const handleSetGlobalTaxRate = useCallback(
+    (ratePct: number) => {
+      const current = saveDataRef.current;
+      const res = setGlobalTaxRateAction(current.livingUniverse, ratePct);
+      persistState({ ...current, livingUniverse: res.nextState });
+      setLivingActionFeedback(res.feedback);
+    },
+    [persistState],
+  );
+
+  const handleSetCategoryTaxOverride = useCallback(
+    (category: TaxCategoryId, ratePct: number | null) => {
+      const current = saveDataRef.current;
+      const res = setCategoryTaxOverrideAction(current.livingUniverse, category, ratePct);
+      persistState({ ...current, livingUniverse: res.nextState });
+      setLivingActionFeedback(res.feedback);
+    },
+    [persistState],
+  );
+
+  const handleToggleRoyalLaw = useCallback(
+    (lawId: string) => {
+      audioManager.playUiTap(1.04);
+      const current = saveDataRef.current;
+      const res = toggleRoyalLawAction(current.livingUniverse, lawId);
+      persistState({ ...current, livingUniverse: res.nextState });
+      setLivingActionFeedback(res.feedback);
+    },
+    [persistState],
+  );
+
+  const handleSpendRoyalTreasury = useCallback(
+    (
+      purpose: 'construction_support' | 'community_aid' | 'public_project',
+      amount: number,
+      projectId?: string,
+    ) => {
+      audioManager.playUiTap(1.08);
+      const current = saveDataRef.current;
+      const res = spendRoyalTreasuryAction(current.livingUniverse, purpose, amount, projectId);
+      if (res.ok) {
+        persistState({ ...current, livingUniverse: res.nextState });
+      }
+      setLivingActionFeedback(res.feedback);
+    },
+    [persistState],
+  );
+
+  const handleToggleSovereignControl = useCallback(
+    (explicitMode?: 'autonomous' | 'direct') => {
+      audioManager.playUiTap(1.06);
+      const current = saveDataRef.current;
+      const currentMode = current.livingUniverse.playerControl?.mode ?? 'autonomous';
+      const nextMode = explicitMode ?? (currentMode === 'direct' ? 'autonomous' : 'direct');
+      const res = toggleSovereignControlModeAction(current.livingUniverse, nextMode);
+      if (res.ok) {
+        persistState({ ...current, livingUniverse: res.nextState });
+      }
+      setLivingActionFeedback(res.feedback);
+    },
+    [persistState],
+  );
+
+  const handleIssueSovereignOrder = useCallback(
+    (
+      kind: DirectOrderKind,
+      options?: { targetCoords?: GeoCoordinates; targetResource?: ResourceItemKey },
+    ) => {
+      audioManager.playUiTap(1.08);
+      const current = saveDataRef.current;
+      const res = issueDirectSovereignOrderAction(current.livingUniverse, kind, options);
+      if (res.ok) {
+        persistState({ ...current, livingUniverse: res.nextState });
+      }
+      setLivingActionFeedback(res.feedback);
     },
     [persistState],
   );
@@ -890,8 +1139,7 @@ export default function App() {
       const nextGen = new ProceduralPlanetGenerator(nextParams);
       const nextLiving = createInitialLivingUniverse(nextGen);
       viewportRef.current?.setSelectionMarker(null);
-      viewportRef.current?.updatePlanet(nextParams, []);
-      viewportRef.current?.setLivingUniverseState(nextLiving);
+      viewportRef.current?.updatePlanet(nextParams, [], nextLiving);
       if (viewportRef.current) {
         setDiagnostics(viewportRef.current.getDiagnostics());
       }
@@ -918,8 +1166,8 @@ export default function App() {
       viewportRef.current?.updatePlanet(
         imported.genesisParams,
         imported.discoveries.map((d) => d.featureId),
+        imported.livingUniverse,
       );
-      viewportRef.current?.setLivingUniverseState(imported.livingUniverse);
       viewportRef.current?.setPlanetOverlayMode(
         imported.livingUniverse.earthState?.activeOverlayMode ?? 'natural',
       );
@@ -1222,7 +1470,9 @@ export default function App() {
 
       {screen === 'new_game' && (
         <NewGameScreen
-          onStart={startNewGame}
+          hasExistingSave={hasExistingSave}
+          defaultGraphics={saveData.graphicsPreset}
+          onStartWorld={startNewGame}
           onBack={() => setScreen('title')}
         />
       )}
@@ -1346,6 +1596,15 @@ export default function App() {
           onToggleCutaway={handleToggleCutaway}
           onDiveUnderwater={handleDiveUnderwater}
           onExitUnderwater={handleExitUnderwater}
+          onSetSimulationSpeed={handleSetSimulationSpeed}
+          autosaveStatus={autosaveStatus}
+          onToggleSovereignControl={() => handleToggleSovereignControl()}
+          onOpenFamilyTree={() => {
+            audioManager.playUiTap(1.06);
+            setLivingDrawerTab('genealogy');
+            setLivingActionFeedback(null);
+            setLivingDrawerOpen(true);
+          }}
         />
       )}
 
@@ -1359,26 +1618,8 @@ export default function App() {
           followedWildlingId={followedWildlingId}
           actionFeedback={livingActionFeedback}
           onClose={() => setLivingDrawerOpen(false)}
-          onTogglePause={() => {
-            const current = saveDataRef.current;
-            persistState({
-              ...current,
-              livingUniverse: {
-                ...current.livingUniverse,
-                paused: !current.livingUniverse.paused,
-              },
-            });
-          }}
-          onSetTimeScale={(scale) => {
-            const current = saveDataRef.current;
-            persistState({
-              ...current,
-              livingUniverse: {
-                ...current.livingUniverse,
-                timeScale: scale,
-              },
-            });
-          }}
+          onTogglePause={handleToggleSimulationPause}
+          onSetTimeScale={handleSetSimulationSpeed}
           onFocusCoordinates={(coords, _label, distance = 3.25) => {
             audioManager.playUiTap(1.06);
             setFollowedWildlingId(null);
@@ -1399,6 +1640,19 @@ export default function App() {
           onConveneCouncil={handleConveneCouncil}
           onProposeConstruction={handleProposeConstruction}
           onStudySpeciesCompatibility={handleStudySpeciesCompatibility}
+          onSetGlobalTaxRate={handleSetGlobalTaxRate}
+          onSetCategoryTaxOverride={handleSetCategoryTaxOverride}
+          onToggleRoyalLaw={handleToggleRoyalLaw}
+          onSpendRoyalTreasury={handleSpendRoyalTreasury}
+          onToggleSovereignControl={handleToggleSovereignControl}
+          onIssueSovereignOrder={handleIssueSovereignOrder}
+        />
+      )}
+
+      {offlineSummary && (
+        <OfflineProgressModal
+          summary={offlineSummary}
+          onClose={() => setOfflineSummary(null)}
         />
       )}
 
@@ -1468,6 +1722,9 @@ export default function App() {
       {perfPanelOpen && (
         <PerformanceDiagnosticsOverlay
           snapshot={perfSnapshot}
+          preset={saveData.graphicsPreset}
+          livingUniverse={saveData.livingUniverse}
+          autosaveStatus={autosaveStatus}
           onClose={() => setPerfPanelOpen(false)}
         />
       )}

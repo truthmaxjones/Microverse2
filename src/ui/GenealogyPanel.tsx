@@ -184,8 +184,16 @@ export const GenealogyPanel: React.FC<GenealogyPanelProps> = ({
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">
                       Gen {rec.generation} · {rec.sex === 'male' ? '♂' : '♀'}
                     </span>
-                    {rec.founderRole === 'special_origin_male' ||
-                    rec.founderRole === 'special_origin_female' ? (
+                    {rec.founderRole === 'royal_founder_player' || rec.founderRole === 'royal_founder_spouse' ? (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 border border-amber-400/50">
+                        {rec.royalTitle ?? 'Royal Founder'}
+                      </span>
+                    ) : rec.isRoyalLine ? (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/35">
+                        {rec.royalTitle ?? 'Royal Line'}
+                      </span>
+                    ) : rec.founderRole === 'special_origin_male' ||
+                      rec.founderRole === 'special_origin_female' ? (
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35">
                         Primary Origin Founder
                       </span>
@@ -205,14 +213,30 @@ export const GenealogyPanel: React.FC<GenealogyPanelProps> = ({
                       </span>
                     )}
                     {!rec.alive && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
-                        Passed Day {rec.deathDay}
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                        Passed {rec.deathDate ? rec.deathDate.formatted : `Day ${rec.deathDay}`}
+                        {typeof rec.ageAtDeathYears === 'number' ? ` · Age ${rec.ageAtDeathYears.toFixed(1)}y` : ''}
                       </span>
                     )}
                   </div>
                   <div className="text-[10px] text-slate-400">
-                    Parents: {parentNames || 'Original Founder'} · Partner: {partnerNames || 'None'} · Children: {rec.childIds.length}
+                    Born: {rec.birthDate ? rec.birthDate.formatted : `Day ${rec.birthDay}`} · Parents: {parentNames || 'Original Founder'} · Partner: {partnerNames || 'None'} · Children: {rec.childIds.length}
                   </div>
+                  {!rec.alive && (rec.causeOfDeath || rec.inheritanceSummary) && (
+                    <div className="text-[10px] text-slate-300 space-y-0.5">
+                      {rec.causeOfDeath && (
+                        <div>
+                          Cause: {rec.causeOfDeath}
+                          {typeof rec.lifetimeEarnings === 'number'
+                            ? ` · Earned ${Math.round(rec.lifetimeEarnings)} · Taxes ${Math.round(rec.lifetimeTaxesPaid ?? 0)} · Final Net Worth ${Math.round(rec.finalNetWorth ?? 0)}`
+                            : ''}
+                        </div>
+                      )}
+                      {rec.inheritanceSummary && (
+                        <div className="text-emerald-300/90">{rec.inheritanceSummary}</div>
+                      )}
+                    </div>
+                  )}
                   {rec.mutationNotes.length > 0 && (
                     <div className="text-[10px] text-fuchsia-300/90">
                       Mutations: {rec.mutationNotes.join('; ')}

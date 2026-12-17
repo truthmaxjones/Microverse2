@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GeoCoordinates } from '../types/game';
 import type {
+  ClanRecord,
   ConstructionProjectRecord,
   HabitatIntervention,
   HabitatSculptEdit,
   LivingUniverseState,
+  PhysicalStockpileRecord,
   RegionalCommunityRecord,
   WeatherCell,
   WildlingIndividual,
@@ -128,10 +130,13 @@ export interface LivingWorldBuildArtifacts {
   regionalCampsGroup: THREE.Group;
   constructionGroup: THREE.Group;
   constructionProps: Map<string, { group: THREE.Group; stage: string }>;
+  stockpilesGroup: THREE.Group;
+  stockpileProps: Map<string, { group: THREE.Group; fillNode: THREE.Object3D; lastRatio: number }>;
   settlementHandles: SettlementVisualHandles;
   settlementDir: THREE.Vector3;
   materialLibrary: MicroverseMaterialLibrary;
   actorHitTargets: THREE.Object3D[];
+  actorDisposables: Map<string, Array<{ dispose: () => void }>>;
   disposables: Array<{ dispose: () => void }>;
 }
 
@@ -1572,15 +1577,18 @@ export function buildLivingWorldLayer(
   // =========================================================================
   // 7. ARTICULATED MULTI-SPECIES WILDLINGS (Mammalian, Avian, Aquatic, Amphibious)
   // =========================================================================
+  const actorDisposables = new Map<string, Array<{ dispose: () => void }>>();
   const wildlingRigs = new Map<string, UnifiedWildlingRig>();
   const wildlingLodEntries = new Map<string, WildlingLodEntry>();
   for (const w of livingState.wildlings) {
-    const rig = buildWildlingRig(w, matLib, disposables);
-    const lodEntry = batchAndBuildWildlingLod(rig, disposables);
+    const localDisposables: Array<{ dispose: () => void }> = [];
+    const rig = buildWildlingRig(w, matLib, localDisposables);
+    const lodEntry = batchAndBuildWildlingLod(rig, localDisposables);
     orientOnPlanet(rig.group, generator, w.coords, w.headingRad, computeWildlingAltitudeOffset(w));
     rootGroup.add(rig.group);
     wildlingRigs.set(w.id, rig);
     wildlingLodEntries.set(w.id, lodEntry);
+    actorDisposables.set(`wildling:${w.id}`, localDisposables);
     actorHitTargets.push(rig.hitTarget);
   }
 
@@ -1616,7 +1624,7 @@ export function buildLivingWorldLayer(
   rootGroup.add(sculptGroup);
 
   // =========================================================================
-  // 7D. REGIONAL EXPEDITION CAMPS (Operation 8 — 4 companion founding regions)
+  // 7D. REGIONAL EXPEDITION CAMPS & ROYAL CLAN PAVILION (All 6 Founding Clans)
   // =========================================================================
   const regionalCampsGroup = new THREE.Group();
   regionalCampsGroup.name = 'regional-expedition-camps';
@@ -1625,6 +1633,12 @@ export function buildLivingWorldLayer(
     const camp = buildRegionalExpeditionCampProp(reg, matLib);
     orientOnPlanet(camp, generator, reg.coords, 0.4, 0.001);
     regionalCampsGroup.add(camp);
+  }
+  const royalClan = (livingState.clans ?? []).find((c) => c.isRoyalClan);
+  if (royalClan) {
+    const royalPavilion = buildRoyalClanPavilionProp(royalClan, matLib);
+    orientOnPlanet(royalPavilion, generator, royalClan.homeCoords, 0.2, 0.001);
+    regionalCampsGroup.add(royalPavilion);
   }
   rootGroup.add(regionalCampsGroup);
 
@@ -1643,17 +1657,50 @@ export function buildLivingWorldLayer(
   rootGroup.add(constructionGroup);
 
   // =========================================================================
+  // 7F. VISIBLE QUANTITY-SCALED PHYSICAL STOCKPILES (All 6 Clans)
+  // =========================================================================
+  const stockpilesGroup = new THREE.Group();
+  stockpilesGroup.name = 'physical-stockpiles';
+  const stockpileProps = new Map<string, { group: THREE.Group; fillNode: THREE.Object3D; lastRatio: number }>();
+  for (const sp of livingState.physicalStockpiles ?? []) {
+    const built = buildPhysicalStockpileProp(sp, matLib);
+    orientOnPlanet(built.group, generator, sp.coords, 0.15, 0.001);
+    applyStockpileFillVisual(built.fillNode, sp.visualFillRatio);
+    stockpilesGroup.add(built.group);
+    stockpileProps.set(sp.id, { group: built.group, fillNode: built.fillNode, lastRatio: sp.visualFillRatio });
+  }
+  rootGroup.add(stockpilesGroup);
+
+  // =========================================================================
   // 8. INDIVIDUALIZED HOMIES (Pre-batched with 1-draw-call far LOD)
   // =========================================================================
   const homieRigs = new Map<string, HomieRigHandles>();
   for (const h of livingState.homies) {
-    const rig = buildIndividualHomie(h, matLib, disposables);
+    const localDisposables: Array<{ dispose: () => void }> = [];
+    const rig = buildIndividualHomie(h, matLib, localDisposables);
     orientOnPlanet(rig.group, generator, h.coords, h.headingRad, 0.001);
     rootGroup.add(rig.group);
     homieRigs.set(h.id, rig);
+    actorDisposables.set(`homie:${h.id}`, localDisposables);
     actorHitTargets.push(rig.hitTarget);
   }
 
+  // Ensure every remaining actor rig and dynamic prop geometry disposes cleanly on planet teardown
+  disposables.push({
+    dispose: () => {
+      for (const list of actorDisposables.values()) {
+        for (const item of list) item.dispose();
+      }
+      actorDisposables.clear();
+      disposePropGroup(regionalCampsGroup);
+      for (const prop of sculptProps.values()) disposePropGroup(prop);
+      sculptProps.clear();
+      for (const entry of constructionProps.values()) disposePropGroup(entry.group);
+      constructionProps.clear();
+      for (const entry of stockpileProps.values()) disposePropGroup(entry.group);
+      stockpileProps.clear();
+    },
+  });
   disposables.push(matLib);
 
   return {
@@ -1676,10 +1723,13 @@ export function buildLivingWorldLayer(
     regionalCampsGroup,
     constructionGroup,
     constructionProps,
+    stockpilesGroup,
+    stockpileProps,
     settlementHandles,
     settlementDir,
     materialLibrary: matLib,
     actorHitTargets,
+    actorDisposables,
     disposables,
   };
 }
@@ -1801,16 +1851,20 @@ export function syncLivingWorldActors(
 
   // Update articulated multi-species Wildlings with cached terrain height, horizon occlusion & 1-draw-call distance LOD
   const wildlings = livingState.wildlings;
+  const liveWildlingIds = new Set<string>();
   for (let idx = 0; idx < wildlings.length; idx++) {
     const w = wildlings[idx];
+    liveWildlingIds.add(w.id);
     let rig = artifacts.wildlingRigs.get(w.id);
     let lodEntry = artifacts.wildlingLodEntries.get(w.id);
     if (!rig) {
-      rig = buildWildlingRig(w, artifacts.materialLibrary, artifacts.disposables);
-      lodEntry = batchAndBuildWildlingLod(rig, artifacts.disposables);
+      const localDisposables: Array<{ dispose: () => void }> = [];
+      rig = buildWildlingRig(w, artifacts.materialLibrary, localDisposables);
+      lodEntry = batchAndBuildWildlingLod(rig, localDisposables);
       artifacts.rootGroup.add(rig.group);
       artifacts.wildlingRigs.set(w.id, rig);
       artifacts.wildlingLodEntries.set(w.id, lodEntry);
+      artifacts.actorDisposables.set(`wildling:${w.id}`, localDisposables);
       artifacts.actorHitTargets.push(rig.hitTarget);
     }
 
@@ -1861,6 +1915,23 @@ export function syncLivingWorldActors(
           });
           activeAnimations++;
         }
+      }
+    }
+  }
+  // Remove and dispose deceased Wildling rigs so GPU geometries/materials never leak
+  for (const [wid, rig] of artifacts.wildlingRigs.entries()) {
+    if (!liveWildlingIds.has(wid)) {
+      artifacts.rootGroup.remove(rig.group);
+      artifacts.wildlingRigs.delete(wid);
+      artifacts.wildlingLodEntries.delete(wid);
+      artifacts.actorMotionCache.delete(wid);
+      const hitIdx = artifacts.actorHitTargets.indexOf(rig.hitTarget);
+      if (hitIdx >= 0) artifacts.actorHitTargets.splice(hitIdx, 1);
+      const key = `wildling:${wid}`;
+      const localDisposables = artifacts.actorDisposables.get(key);
+      if (localDisposables) {
+        for (const d of localDisposables) d.dispose();
+        artifacts.actorDisposables.delete(key);
       }
     }
   }
@@ -1926,6 +1997,36 @@ export function syncLivingWorldActors(
     }
   }
 
+  // Sync visible physical stockpiles — stack heights & fill visuals mirror authoritative quantities
+  const stockpiles = livingState.physicalStockpiles ?? [];
+  const activeStockpileIds = new Set<string>();
+  for (let i = 0; i < stockpiles.length; i++) {
+    const sp = stockpiles[i];
+    activeStockpileIds.add(sp.id);
+    const existing = artifacts.stockpileProps.get(sp.id);
+    if (!existing) {
+      const built = buildPhysicalStockpileProp(sp, artifacts.materialLibrary);
+      orientOnPlanet(built.group, generator, sp.coords, 0.15, 0.001);
+      applyStockpileFillVisual(built.fillNode, sp.visualFillRatio);
+      artifacts.stockpilesGroup.add(built.group);
+      artifacts.stockpileProps.set(sp.id, {
+        group: built.group,
+        fillNode: built.fillNode,
+        lastRatio: sp.visualFillRatio,
+      });
+    } else if (Math.abs(existing.lastRatio - sp.visualFillRatio) > 0.015) {
+      applyStockpileFillVisual(existing.fillNode, sp.visualFillRatio);
+      existing.lastRatio = sp.visualFillRatio;
+    }
+  }
+  for (const [sid, entry] of artifacts.stockpileProps.entries()) {
+    if (!activeStockpileIds.has(sid)) {
+      artifacts.stockpilesGroup.remove(entry.group);
+      disposePropGroup(entry.group);
+      artifacts.stockpileProps.delete(sid);
+    }
+  }
+
   // Update individualized Homies with dynamic newborn spawns, cached height, smooth tangent steering, horizon occlusion & 3-tier LOD
   const homies = livingState.homies;
   const liveHomieIds = new Set<string>();
@@ -1934,10 +2035,12 @@ export function syncLivingWorldActors(
     liveHomieIds.add(h.id);
     let rig = artifacts.homieRigs.get(h.id);
     if (!rig) {
-      rig = buildIndividualHomie(h, artifacts.materialLibrary, artifacts.disposables);
+      const localDisposables: Array<{ dispose: () => void }> = [];
+      rig = buildIndividualHomie(h, artifacts.materialLibrary, localDisposables);
       orientOnPlanet(rig.group, generator, h.coords, h.headingRad, 0.001);
       artifacts.rootGroup.add(rig.group);
       artifacts.homieRigs.set(h.id, rig);
+      artifacts.actorDisposables.set(`homie:${h.id}`, localDisposables);
       artifacts.actorHitTargets.push(rig.hitTarget);
     }
     const motion = syncCachedActorTransform(
@@ -1965,7 +2068,7 @@ export function syncLivingWorldActors(
       if (lodTier < 2) activeAnimations++;
     }
   }
-  // Remove deceased Homie rigs cleanly
+  // Remove and dispose deceased Homie rigs cleanly so per-Homie materials/geometries never leak
   for (const [hid, rig] of artifacts.homieRigs.entries()) {
     if (!liveHomieIds.has(hid)) {
       artifacts.rootGroup.remove(rig.group);
@@ -1973,6 +2076,12 @@ export function syncLivingWorldActors(
       artifacts.actorMotionCache.delete(hid);
       const hitIdx = artifacts.actorHitTargets.indexOf(rig.hitTarget);
       if (hitIdx >= 0) artifacts.actorHitTargets.splice(hitIdx, 1);
+      const key = `homie:${hid}`;
+      const localDisposables = artifacts.actorDisposables.get(key);
+      if (localDisposables) {
+        for (const d of localDisposables) d.dispose();
+        artifacts.actorDisposables.delete(key);
+      }
     }
   }
 
@@ -2156,6 +2265,112 @@ function buildRegionalExpeditionCampProp(
   g.add(ember);
 
   return g;
+}
+
+function buildRoyalClanPavilionProp(
+  royalClan: ClanRecord,
+  matLib: MicroverseMaterialLibrary,
+): THREE.Group {
+  const g = new THREE.Group();
+  g.name = `royal-clan-pavilion-${royalClan.id}`;
+  const m = matLib.materials;
+
+  // Stone royal dais
+  const dais = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.064, 0.008, 12), m.granite);
+  dais.position.y = 0.004;
+  g.add(dais);
+
+  // Royal Pavilion hall
+  const hall = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.028, 10), m.settlement_clay);
+  hall.position.set(0.01, 0.02, 0.01);
+  g.add(hall);
+  const crownRoof = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.026, 10), m.settlement_brass);
+  crownRoof.position.set(0.01, 0.045, 0.01);
+  g.add(crownRoof);
+
+  // Royal Banner mast
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0032, 0.072, 6), m.settlement_timber);
+  mast.position.set(-0.024, 0.038, 0.026);
+  g.add(mast);
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.016, 0.003), m.settlement_brass);
+  banner.position.set(-0.012, 0.064, 0.026);
+  g.add(banner);
+
+  // Grounded Royal Vessel Sovereign-0 nearby
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.024, 0.098), m.basalt);
+  hull.position.set(-0.048, 0.015, -0.028);
+  g.add(hull);
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.007, 0.046), m.settlement_brass);
+  trim.position.set(-0.048, 0.026, -0.028);
+  g.add(trim);
+
+  return g;
+}
+
+function applyStockpileFillVisual(fillNode: THREE.Object3D, ratio: number): void {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
+  if (clamped < 0.03) {
+    fillNode.visible = false;
+    fillNode.scale.set(1, 0.08, 1);
+  } else {
+    fillNode.visible = true;
+    const yScale = 0.18 + clamped * 0.92;
+    const xzScale = 0.72 + clamped * 0.34;
+    fillNode.scale.set(xzScale, yScale, xzScale);
+  }
+}
+
+function buildPhysicalStockpileProp(
+  sp: PhysicalStockpileRecord,
+  matLib: MicroverseMaterialLibrary,
+): { group: THREE.Group; fillNode: THREE.Object3D } {
+  const g = new THREE.Group();
+  g.name = `stockpile-${sp.id}`;
+  const m = matLib.materials;
+
+  // Base pallet / foundation always stays visible so empty sites look clearly depleted
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.004, 8), m.settlement_terrace_soil);
+  base.position.y = 0.002;
+  g.add(base);
+
+  const fillNode = new THREE.Group();
+  fillNode.position.y = 0.004;
+
+  if (sp.kind === 'timber_yard') {
+    for (let i = 0; i < 3; i++) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0048, 0.034, 6), m.settlement_timber);
+      log.rotation.z = Math.PI * 0.5;
+      log.position.set(0, 0.005 + i * 0.007, (i - 1) * 0.006);
+      fillNode.add(log);
+    }
+  } else if (sp.kind === 'stone_quarry_pile') {
+    const mound = new THREE.Mesh(new THREE.DodecahedronGeometry(0.017, 0), m.granite);
+    mound.scale.set(1.2, 0.85, 1.1);
+    mound.position.y = 0.012;
+    fillNode.add(mound);
+  } else if (sp.kind === 'food_granary') {
+    const basketA = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.008, 0.018, 7), m.settlement_crop);
+    basketA.position.set(-0.007, 0.009, 0.004);
+    fillNode.add(basketA);
+    const basketB = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.007, 0.016, 7), m.settlement_brass);
+    basketB.position.set(0.008, 0.008, -0.004);
+    fillNode.add(basketB);
+  } else if (sp.kind === 'water_cistern') {
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.01, 10), m.basalt);
+    rim.position.y = 0.006;
+    g.add(rim);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.01, 10), m.oasis_water);
+    water.position.y = 0.006;
+    fillNode.add(water);
+  } else {
+    // workshop_rack / ore_depot
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.016, 0.018), m.settlement_terracotta);
+    crate.position.y = 0.008;
+    fillNode.add(crate);
+  }
+
+  g.add(fillNode);
+  return { group: g, fillNode };
 }
 
 function buildConstructionSiteProp(

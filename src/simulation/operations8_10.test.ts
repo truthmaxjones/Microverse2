@@ -59,14 +59,18 @@ test('Op8: New Game spawns exactly 10 original founders (5M/5F) across 5 distinc
   const luA = createInitialLivingUniverse(genA);
   const luB = createInitialLivingUniverse(genB);
 
-  assert.equal(luA.homies.length, 10);
-  const males = luA.homies.filter((h) => h.sex === 'male');
-  const females = luA.homies.filter((h) => h.sex === 'female');
-  assert.equal(males.length, 5, 'Must start with 5 male founders');
-  assert.equal(females.length, 5, 'Must start with 5 female founders');
+  assert.equal(luA.homies.length, 12, 'New Game must start with 12 Homies (10 original founders + player ruler + spouse)');
+  const originalFounders = luA.homies.filter((h) =>
+    luA.genealogyArchive?.originalFounderIds.includes(h.id),
+  );
+  assert.equal(originalFounders.length, 10, 'All 10 original founders must be preserved');
+  const males = originalFounders.filter((h) => h.sex === 'male');
+  const females = originalFounders.filter((h) => h.sex === 'female');
+  assert.equal(males.length, 5, 'Must start with 5 male original founders');
+  assert.equal(females.length, 5, 'Must start with 5 female original founders');
 
   // Unique persistent IDs
-  assert.equal(new Set(luA.homies.map((h) => h.id)).size, 10);
+  assert.equal(new Set(luA.homies.map((h) => h.id)).size, 12);
 
   // Special original pair at primary starting site
   const specialMale = luA.homies.find((h) => h.founderRole === 'special_origin_male');
@@ -178,7 +182,7 @@ test('Op8: Genetic recombination, multi-generation births, cold-adaptation survi
   const baby = stepRes.homies.find((h) => h.founderRole === 'descendant');
   assert.ok(baby, 'Living population must include newborn descendant');
   assert.deepEqual(baby.parentIds, ['HOM-04', 'HOM-01']);
-  assert.equal(baby.lifeStage, 'infant');
+  assert.equal(baby.lifeStage, 'newborn');
   assert.ok(stepRes.genealogyArchive.individuals[baby.id], 'Archive must record newborn permanently');
 
   // Run elder checks until natural passing occurs and confirm archive preserves the deceased founder permanently
@@ -525,7 +529,7 @@ test('Ops 8-10: Save Schema v7 round-trip preserves 10 founders, genealogy, cult
   const manager = new SaveManager(storage);
   const save = createInitialSaveData({ seed: 'OPS-8-10-SAVE-06' }, 'medium');
   assert.equal(save.schemaVersion, SAVE_SCHEMA_VERSION);
-  assert.equal(SAVE_SCHEMA_VERSION, 7);
+  assert.equal(SAVE_SCHEMA_VERSION, 9);
 
   const gen = new ProceduralPlanetGenerator(save.genesisParams);
   let lu = save.livingUniverse;
@@ -540,15 +544,15 @@ test('Ops 8-10: Save Schema v7 round-trip preserves 10 founders, genealogy, cult
   assert.equal(manager.save({ ...save, livingUniverse: lu }).ok, true);
   const loaded = manager.load();
   assert.equal(loaded.status, 'loaded');
-  assert.equal(loaded.data?.schemaVersion, 7);
+  assert.equal(loaded.data?.schemaVersion, 9);
   assert.equal(loaded.data?.livingUniverse.genealogyArchive?.originalFounderIds.length, 10);
   assert.equal(loaded.data?.livingUniverse.regionalCommunities?.length, 5);
   assert.ok(
     loaded.data?.livingUniverse.constructionProjects?.some((p) => p.name === 'Haven Joinery Hall'),
-    'Proposed construction project must survive Save v7 round-trip',
+    'Proposed construction project must survive Save v8 round-trip',
   );
 
-  // Simulate legacy v6 6-founder save -> must keep EXACTLY those 6 founders without silently replacing with 10!
+  // Simulate legacy v6 6-founder save -> must keep EXACTLY those 6 founders without silently replacing with 10 or 12!
   const legacyV6 = {
     ...save,
     schemaVersion: 6,
@@ -573,7 +577,7 @@ test('Ops 8-10: Save Schema v7 round-trip preserves 10 founders, genealogy, cult
   const migrated = validateAndMigrateSave(legacyV6);
   assert.equal(migrated.valid, true);
   assert.equal(migrated.migratedFromVersion, 6);
-  assert.equal(migrated.data?.schemaVersion, 7);
+  assert.equal(migrated.data?.schemaVersion, 9);
   assert.equal(
     migrated.data?.livingUniverse.homies.length,
     6,

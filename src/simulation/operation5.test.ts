@@ -47,11 +47,11 @@ test('Op5: Initial Verdant Haven hydrates 6 founders, 6 facilities, 5 functional
   const gen = createGen('OP5-INIT-01');
   const state = createInitialLivingUniverse(gen);
 
-  assert.equal(state.homies.length, 10);
+  assert.equal(state.homies.length, 12);
   assert.equal(state.settlement.structures.length, VERDANT_HAVEN_FACILITIES.length);
   assert.equal(state.organizations.length, 5);
   assert.ok(state.council);
-  assert.equal(state.council.memberStances.length, 10);
+  assert.equal(state.council.memberStances.length, 12);
   assert.ok(Array.isArray(state.prototypeProjects));
   assert.ok(state.economy.exchangeLedger);
   assert.ok(state.economy.contributionRecords);
@@ -351,7 +351,7 @@ test('Op5: Save Schema v5 round-trip and lossless v4 -> v5 migration without dup
   const manager = new SaveManager(storage);
   const save = createInitialSaveData({ seed: 'OP5-SAVE-V5-09' }, 'medium');
   assert.equal(save.schemaVersion, SAVE_SCHEMA_VERSION);
-  assert.equal(SAVE_SCHEMA_VERSION, 7);
+  assert.equal(SAVE_SCHEMA_VERSION, 9);
 
   const gen = new ProceduralPlanetGenerator(save.genesisParams);
   let lu = save.livingUniverse;
@@ -363,8 +363,8 @@ test('Op5: Save Schema v5 round-trip and lossless v4 -> v5 migration without dup
 
   const loaded = manager.load();
   assert.equal(loaded.status, 'loaded');
-  assert.equal(loaded.data?.schemaVersion, 7);
-  assert.ok((loaded.data?.livingUniverse.homies.length ?? 0) >= 10);
+  assert.equal(loaded.data?.schemaVersion, 9);
+  assert.ok((loaded.data?.livingUniverse.homies.length ?? 0) >= 12);
   assert.equal(loaded.data?.livingUniverse.organizations.length, 5);
   assert.equal(loaded.data?.livingUniverse.settlement.structures.length, 6);
   assert.ok(loaded.data?.livingUniverse.council);
@@ -403,7 +403,7 @@ test('Op5: Save Schema v5 round-trip and lossless v4 -> v5 migration without dup
   const migrated = validateAndMigrateSave(legacyV4);
   assert.equal(migrated.valid, true);
   assert.equal(migrated.migratedFromVersion, 4);
-  assert.equal(migrated.data?.schemaVersion, 7);
+  assert.equal(migrated.data?.schemaVersion, 9);
 
   const mlu = migrated.data!.livingUniverse;
   assert.equal(mlu.homies.length, 6, 'Legacy 6-founder migration must preserve exact 6 Homies without duplicating or overwriting');

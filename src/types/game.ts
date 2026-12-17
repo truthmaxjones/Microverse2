@@ -346,8 +346,55 @@ export interface SaveDataV7 {
   };
 }
 
-export type SaveData = SaveDataV7;
+export interface SaveDataV8 {
+  schemaVersion: 8;
+  saveId: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+  activePlanetId: string;
+  genesisParams: PlanetGenerationParams;
+  discoveries: DiscoveryRecord[];
+  graphicsPreset: GraphicsPresetId;
+  audio: AudioSettings;
+  touchControls: TouchControlSettings;
+  progress: PlayerProgress;
+  livingUniverse: LivingUniverseState;
+  futureSystems?: {
+    wildlingLineagesCount?: number;
+    homieSettlementsCount?: number;
+    familyLineagesReady?: boolean;
+    earthRealismEnabled?: boolean;
+    livingCivilizationOps8To10?: boolean;
+    undergroundConstructionPrepared?: boolean;
+    livingCivilizationOps10To15?: boolean;
+  };
+}
 
+export interface SaveDataV9 {
+  schemaVersion: 9;
+  saveId: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+  activePlanetId: string;
+  genesisParams: PlanetGenerationParams;
+  discoveries: DiscoveryRecord[];
+  graphicsPreset: GraphicsPresetId;
+  audio: AudioSettings;
+  touchControls: TouchControlSettings;
+  progress: PlayerProgress;
+  livingUniverse: LivingUniverseState;
+  futureSystems?: {
+    wildlingLineagesCount?: number;
+    homieSettlementsCount?: number;
+    familyLineagesReady?: boolean;
+    earthRealismEnabled?: boolean;
+    livingCivilizationOps8To10?: boolean;
+    undergroundConstructionPrepared?: boolean;
+    livingCivilizationOps10To15?: boolean;
+    sixFoundingClansEnabled?: boolean;
+    physicalStockpilesEnabled?: boolean;
+    threeLayerLearningEnabled?: boolean;
+  };
+}
 
-
-
+export type SaveData = SaveDataV9;

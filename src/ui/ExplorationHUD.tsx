@@ -39,6 +39,7 @@ import type {
 import type {
   HabitatSculptToolId,
   LivingUniverseState,
+  SimulationSpeed,
   WildlingIndividual,
 } from '../types/livingUniverse';
 import type { PlanetOverlayMode } from '../types/planetary';
@@ -51,6 +52,13 @@ import {
 import { inspectLocalEarthRegion } from '../planetary/planetaryIntegration';
 import type { ScaleTelemetryUpdate } from '../engine/PlanetViewport';
 import { HabitatSculptBar } from './HabitatSculptBar';
+import { SIMULATION_SPEEDS, formatCalendarDate } from '../simulation/simulationClock';
+
+export interface AutosaveIndicatorState {
+  status: 'idle' | 'saving' | 'saved' | 'error';
+  timeLabel?: string;
+  error?: string;
+}
 
 interface ExplorationHUDProps {
   planetName: string;
@@ -105,6 +113,10 @@ interface ExplorationHUDProps {
   onToggleCutaway: () => void;
   onDiveUnderwater: (coords: GeoCoordinates) => void;
   onExitUnderwater: () => void;
+  onSetSimulationSpeed: (speed: SimulationSpeed) => void;
+  autosaveStatus: AutosaveIndicatorState;
+  onToggleSovereignControl?: () => void;
+  onOpenFamilyTree?: () => void;
 }
 
 function formatSolarClock(hours: number): string {
@@ -167,6 +179,10 @@ export const ExplorationHUD: React.FC<ExplorationHUDProps> = ({
   onToggleCutaway,
   onDiveUnderwater,
   onExitUnderwater,
+  onSetSimulationSpeed,
+  autosaveStatus,
+  onToggleSovereignControl,
+  onOpenFamilyTree,
 }) => {
   const nearbyFeature = selectedRegion?.nearbyFeature ?? null;
   const nearbyAlreadyDiscovered = nearbyFeature ? discoveredFeatureIds.has(nearbyFeature.id) : false;
@@ -216,39 +232,143 @@ export const ExplorationHUD: React.FC<ExplorationHUDProps> = ({
     <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between safe-pad-top safe-pad-bottom safe-pad-x">
       {/* TOP PERIMETER BAR: Compact Left Planet Identity + Compact Right Utility Icons */}
       <div className="flex items-start justify-between gap-2 sm:gap-3">
-        {/* Top-Left Compact World Readout */}
-        <div className="pointer-events-auto rounded-lg bg-[#091222]/90 border border-slate-700/70 px-2.5 py-1.5 sm:px-3.5 sm:py-2 shadow-lg min-w-0 overflow-hidden">
+        {/* Top-Left Compact World Readout + Universal Clock + Speed Strip */}
+        <div className="pointer-events-auto rounded-lg bg-[#091222]/92 border border-slate-700/75 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-lg min-w-0 max-w-[66vw] sm:max-w-[540px] overflow-hidden">
           <div className="flex items-baseline gap-1.5 sm:gap-2 whitespace-nowrap">
-            <h1 className="font-display text-sm sm:text-lg font-semibold text-white leading-none shrink-0">
+            <h1 className="font-display text-sm sm:text-base font-semibold text-white leading-none shrink-0">
               {planetName}
             </h1>
-            <span className="text-[10px] sm:text-xs text-emerald-300 font-mono-data truncate">
-              {livingUniverse.environment.season} · Day {livingUniverse.environment.simDay}
+            <span className="text-[10px] sm:text-xs text-emerald-300 font-mono-data tabular-nums truncate">
+              {formatCalendarDate(
+                livingUniverse.simulationClock?.totalSimHours ??
+                  (Math.max(1, livingUniverse.environment.simDay) - 1) * 24 +
+                    livingUniverse.environment.simHour,
+              ).formatted}
             </span>
-            <span className="hidden lg:inline text-xs text-slate-400 font-mono-data shrink-0">
-              {formatSolarClock(solarTimeHours)}
+            <span
+              data-testid="autosave-status-indicator"
+              className={`ml-auto text-[10px] font-mono-data shrink-0 tabular-nums ${
+                autosaveStatus.status === 'error'
+                  ? 'text-rose-300'
+                  : autosaveStatus.status === 'saving'
+                    ? 'text-amber-300'
+                    : 'text-slate-400'
+              }`}
+              title={autosaveStatus.error ?? 'Local world autosave status'}
+            >
+              {autosaveStatus.status === 'saving'
+                ? 'Saving…'
+                : autosaveStatus.status === 'error'
+                  ? 'Save Error'
+                  : autosaveStatus.status === 'saved' && autosaveStatus.timeLabel
+                    ? `Saved ${autosaveStatus.timeLabel}`
+                    : formatSolarClock(solarTimeHours)}
             </span>
           </div>
-          <div className="mt-0.5 sm:mt-1 flex items-center gap-1 sm:gap-2 text-[10px] sm:text-[11px] text-slate-400 font-mono-data whitespace-nowrap overflow-hidden">
+
+          <div className="mt-0.5 flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] text-slate-400 font-mono-data whitespace-nowrap overflow-hidden tabular-nums">
             <span className="text-sky-300 shrink-0">
               {discoveredCount}/{totalFeatures}
-              <span className="hidden lg:inline"> Landmarks</span>
             </span>
             <span aria-hidden="true" className="shrink-0">·</span>
             <span className="text-emerald-300 truncate">
               {livingUniverse.wildlings.length} Wildlings · {activeSpeciesCount} Sp · {livingUniverse.homies.length} Homies
             </span>
-            <span aria-hidden="true" className="hidden lg:inline shrink-0">·</span>
-            <span className="hidden lg:inline text-sky-200 shrink-0 tabular-nums">
+            {livingUniverse.royalTreasury && (
+              <>
+                <span aria-hidden="true" className="hidden md:inline shrink-0">·</span>
+                <span className="hidden md:inline text-amber-300 shrink-0">
+                  Treasury {Math.round(livingUniverse.royalTreasury.currency)}
+                </span>
+              </>
+            )}
+            <span aria-hidden="true" className="hidden xl:inline shrink-0">·</span>
+            <span className="hidden xl:inline text-sky-200 shrink-0">
               {scaleBadgeText}
             </span>
-            <span aria-hidden="true" className="hidden xl:inline shrink-0">·</span>
-            <span className="hidden xl:inline truncate max-w-[140px]">{seed}</span>
+            <span aria-hidden="true" className="hidden 2xl:inline shrink-0">·</span>
+            <span className="hidden 2xl:inline truncate max-w-[120px]">{seed}</span>
+          </div>
+
+          {/* Operation 11: Single-line Authoritative Simulation Speed Strip (PAUSE | 1x..100x) */}
+          <div
+            role="group"
+            aria-label="Simulation Speed Controls"
+            className="mt-1.5 flex items-center gap-0.5 overflow-x-auto no-scrollbar"
+          >
+            {SIMULATION_SPEEDS.map((spd) => {
+              const activeSpeed = livingUniverse.paused
+                ? 0
+                : (livingUniverse.simulationClock?.speed ?? livingUniverse.timeScale);
+              const isActive = activeSpeed === spd;
+              return (
+                <button
+                  key={spd}
+                  type="button"
+                  tabIndex={-1}
+                  data-testid={`speed-btn-${spd}`}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onSetSimulationSpeed(spd);
+                  }}
+                  aria-pressed={isActive}
+                  className={`px-1.5 sm:px-2 py-0.5 rounded text-[10px] font-mono-data tabular-nums border transition-colors whitespace-nowrap cursor-pointer ${
+                    isActive
+                      ? spd === 0
+                        ? 'bg-amber-300 text-slate-950 border-amber-200 font-bold'
+                        : 'bg-sky-300 text-slate-950 border-sky-200 font-bold'
+                      : 'bg-slate-900/80 text-slate-300 border-slate-700/70 hover:border-sky-400/60 hover:text-white'
+                  }`}
+                >
+                  {spd === 0 ? 'PAUSE' : `${spd}×`}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* Top-Right Compact Utility Cluster */}
         <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+          {onToggleSovereignControl && livingUniverse.playerControl?.controlledHomieId && (
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="hud-sovereign-control-toggle"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onToggleSovereignControl();
+              }}
+              title="Toggle Sovereign between Direct Control and Autonomous AI"
+              className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-2 rounded-lg text-xs font-semibold border transition-colors min-h-[36px] sm:min-h-[40px] whitespace-nowrap cursor-pointer ${
+                livingUniverse.playerControl.mode === 'direct'
+                  ? 'bg-amber-300 text-[#091222] border-amber-200'
+                  : 'bg-[#091222]/90 border-amber-400/50 text-amber-200 hover:border-amber-300'
+              }`}
+            >
+              <span>
+                {livingUniverse.playerControl.mode === 'direct'
+                  ? `Direct: ${livingUniverse.playerCharacterConfig?.name ?? 'Cam'}`
+                  : `Auto: ${livingUniverse.playerCharacterConfig?.name ?? 'Cam'}`}
+              </span>
+            </button>
+          )}
+
+          {onOpenFamilyTree && (
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="hud-family-tree-btn"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onOpenFamilyTree();
+              }}
+              title="Open Dedicated Family Tree"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-2 rounded-lg text-xs font-semibold border bg-[#091222]/90 border-emerald-400/50 text-emerald-200 hover:border-emerald-300 transition-colors min-h-[36px] sm:min-h-[40px] whitespace-nowrap cursor-pointer"
+            >
+              <span>Family Tree</span>
+            </button>
+          )}
+
           <button
             type="button"
             tabIndex={-1}

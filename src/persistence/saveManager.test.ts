@@ -93,7 +93,7 @@ test('SaveManager JSON export and import round-trip cleanly', () => {
   assert.equal(imported.data?.genesisParams.seed, 'EXPORT-SEED-77');
   assert.equal(imported.data?.genesisParams.oceanCoverage, 0.12);
   assert.equal(imported.data?.graphicsPreset, 'low');
-  assert.equal(imported.data?.schemaVersion, 7);
+  assert.equal(imported.data?.schemaVersion, 9);
   assert.equal(imported.data?.livingUniverse.wildlings.length, 31);
   assert.equal(
     imported.data?.livingUniverse.wildlings.filter((w) => w.speciesId === 'forest_stalker').length,
@@ -149,13 +149,14 @@ test('validateAndMigrateSave losslessly upgrades Operation Genesis v1 saves to v
   const result = validateAndMigrateSave(legacyV1);
   assert.equal(result.valid, true);
   assert.equal(result.migratedFromVersion, 1);
-  assert.equal(result.data?.schemaVersion, 7);
+  assert.equal(result.data?.schemaVersion, 9);
   assert.equal(result.data?.discoveries.length, 1);
   assert.equal(result.data?.discoveries[0].id, 'REC-LEGACY-1');
   assert.equal(result.data?.graphicsPreset, 'high');
   assert.equal(result.data?.audio.muted, true);
   assert.equal(result.data?.livingUniverse.seed, 'LEGACY-GENESIS-777');
-  assert.equal(result.data?.livingUniverse.homies.length, 10);
+  assert.equal(result.data?.livingUniverse.homies.length, 12);
+  assert.equal(result.data?.livingUniverse.genealogyArchive?.originalFounderIds.length, 10);
   assert.equal(result.data?.livingUniverse.wildlings.length, 31);
   assert.equal(result.data?.livingUniverse.version, 3);
 });
@@ -189,7 +190,7 @@ test('validateAndMigrateSave losslessly upgrades Operation 2 v2 saves to v3 whil
   const migrated = validateAndMigrateSave(legacyV2);
   assert.equal(migrated.valid, true);
   assert.equal(migrated.migratedFromVersion, 2);
-  assert.equal(migrated.data?.schemaVersion, 7);
+  assert.equal(migrated.data?.schemaVersion, 9);
 
   const lu = migrated.data!.livingUniverse;
   assert.equal(lu.version, 3);

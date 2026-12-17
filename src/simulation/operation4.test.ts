@@ -281,7 +281,7 @@ test('Operation 4 Save Schema v4 preserves sculpt edits, touch controls, and los
   assert.equal(manager.save(modified).ok, true);
   const loaded = manager.load();
   assert.equal(loaded.status, 'loaded');
-  assert.equal(loaded.data?.schemaVersion, 7);
+  assert.equal(loaded.data?.schemaVersion, 9);
   assert.equal(loaded.data?.touchControls?.rotateSensitivity, 1.35);
   assert.equal(loaded.data?.touchControls?.inertiaEnabled, false);
   assert.equal(loaded.data?.livingUniverse.foodWeb.habitatSculptEdits?.length, 1);
@@ -307,7 +307,7 @@ test('Operation 4 Save Schema v4 preserves sculpt edits, touch controls, and los
   const migrated = validateAndMigrateSave(legacyV3Payload);
   assert.equal(migrated.valid, true);
   assert.equal(migrated.migratedFromVersion, 3);
-  assert.equal(migrated.data?.schemaVersion, 7);
+  assert.equal(migrated.data?.schemaVersion, 9);
   assert.ok(migrated.data?.touchControls);
 
   const lu = migrated.data!.livingUniverse;

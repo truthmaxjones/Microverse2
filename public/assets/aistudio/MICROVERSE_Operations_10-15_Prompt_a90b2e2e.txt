@@ -1,0 +1,403 @@
+MICROVERSE — OPERATIONS 10–15
+THE LIVING CIVILIZATION, TIME, WEALTH & ROYAL DYNASTY EXPANSION
+
+PRIMARY DIRECTIVE
+
+Continue development of the existing MICROVERSE project. Do not rebuild the game or replace working systems. Inspect the current codebase, latest GitHub main branch, and existing save architecture before making changes.
+
+Operations 1–10 must remain intact. Preserve planetary generation, Earth-like planet systems, genetics, genealogy, Homie AI, Wildlings, construction, transport arrival, rendering, UI, and all existing save compatibility.
+
+The goal is a major, visible, playable improvement: MICROVERSE should feel like a persistent civilization that continues living, aging, working, reproducing, accumulating wealth, trading, building, governing itself, and evolving while the player is away.
+
+Do not deliver mockups, disconnected counters, placeholder buttons, or cosmetic-only systems. Every new interface must be connected to real simulation data and behavior.
+
+============================================================
+OPERATION 10 — LIVING ECONOMY AND CONSTRUCTION INTEGRATION
+============================================================
+
+Strengthen the connection between construction, resources, individual Homies, households, and communities.
+
+REQUIREMENTS
+- Every construction project consumes actual resources and labor.
+- Track which Homies contributed labor and materials.
+- Track ownership of buildings, property, tools, equipment, and businesses.
+- Buildings require maintenance and can deteriorate.
+- Construction progresses according to available workers, materials, weather, terrain, and other conditions.
+- Completed buildings provide their intended functional benefits.
+- Homies autonomously gather, store, transport, exchange, and use resources.
+- Communities develop stockpiles and resource-management systems.
+- Prevent duplicated resources, instant construction, and resources appearing without a valid source.
+- Integrate with the existing construction architecture rather than replacing it.
+
+MAJOR IMPROVEMENT
+Create a coherent economic loop: Homies gather or produce resources, transport them, store them, trade or consume them, use them in construction, maintain their property, and pass possessions to heirs. The player should be able to observe this activity in the world and inspect the underlying records.
+
+============================================================
+OPERATION 11 — UNIVERSAL SIMULATION CLOCK, SPEED CONTROLS
+AND OFFLINE PROGRESSION
+============================================================
+
+This is a critical operation. Implement real simulation speed controls:
+
+PAUSE | 1× | 2× | 5× | 10× | 25× | 50× | 100×
+
+Controls must be accessible during gameplay and clearly show the active speed.
+
+ONE AUTHORITATIVE SIMULATION CLOCK
+
+All simulation systems must use one authoritative clock:
+- Homie aging and life stages.
+- Births, pregnancies, and deaths.
+- AI decisions and daily routines.
+- Hunger, thirst, sleep, health, and other needs.
+- Gathering and resource production.
+- Construction and maintenance.
+- Farming, harvesting, and animal activity.
+- Trade, businesses, and economic transactions.
+- Weather and environmental changes.
+- Wildling populations and ecological activity.
+- Community development and cultural changes.
+
+Define the game's time conversion explicitly. Keep real-world elapsed time, simulation elapsed time, calendar dates, and speed multipliers mathematically consistent. Do not use a display-only calendar or simply accelerate a browser timer.
+
+At higher speeds, use efficient batched simulation, event scheduling, and staggered AI processing. Do not run every expensive calculation 100 times faster. Preserve deterministic event ordering and outcomes.
+
+AUTOSAVE
+- Autosave approximately every 15 seconds by default.
+- Save after important actions and major economic transactions.
+- Save when the application is backgrounded or the player leaves gameplay.
+- Persist the current simulation date/time, selected speed, and all relevant world state.
+- Include individual, family, economic, construction, and event state.
+- Show a visible save indicator: saving, saved, or error.
+- Maintain a recoverable previous valid save or backup.
+- Use incremental or efficient saves where appropriate to prevent performance spikes.
+- Never report a save as successful until the storage operation succeeds.
+
+OFFLINE PROGRESSION AND RESUME
+
+Persist:
+- Last successful real-world UTC save timestamp.
+- Current in-game simulation timestamp.
+- Simulation speed when the player left.
+- Last processed simulation event/checkpoint.
+- All state required to resume without duplicating events.
+
+On return:
+1. Calculate real-world elapsed time since the last valid save.
+2. Apply the saved speed policy to determine elapsed simulation time.
+3. Process missed simulation time in manageable, deterministic chunks.
+4. Update aging, births, deaths, needs, resources, construction, economies, and other systems.
+5. Persist checkpoints during catch-up.
+6. Prevent duplicate births, deaths, taxes, production, transactions, and construction completions.
+7. Present a clear offline progress summary when gameplay resumes.
+
+Do not rely on browser timers alone. Mobile browsers throttle or terminate background applications. If the browser closes or the phone restarts, calculate elapsed time from the last successful save.
+
+Define pause behavior clearly: an intentionally paused world must not silently advance while the player is away. Distinguish paused saves from saves made while running.
+
+Catch-up must handle long absences without freezing or crashing mobile devices. Use sensible caps, batching, and summaries where needed without silently discarding elapsed time.
+
+============================================================
+OPERATION 12 — INDIVIDUAL HOMIE WEALTH, INVENTORIES AND ECONOMY
+============================================================
+
+Every Homie must have an individual economic identity.
+
+TRACK INDIVIDUALLY
+- Currency and savings.
+- Food and personal supplies.
+- Raw materials.
+- Tools and equipment.
+- Clothing and possessions.
+- Land, homes, property, and businesses.
+- Debts and obligations.
+- Income and expenses.
+- Trade activity.
+- Lifetime earnings.
+- Taxes paid.
+- Net worth.
+- Inherited wealth and property.
+
+Households may share resources, but distinguish individual ownership from household ownership. Make ownership and access rules explicit.
+
+AUTONOMOUS ECONOMY
+
+Homies must be able to:
+- Gather resources and produce goods.
+- Sell, trade, and purchase necessities.
+- Exchange resources through barter.
+- Earn wages and hire workers.
+- Establish and operate businesses.
+- Accumulate savings and invest in tools/property.
+- Inherit possessions and wealth.
+- Become wealthy, poor, indebted, or economically independent.
+
+Develop:
+- Supply and demand.
+- Resource scarcity and market prices or exchange values.
+- Businesses and employment.
+- Household budgets.
+- Community stockpiles.
+- Trade between communities.
+- Currency and barter systems.
+
+Economic behavior must respond to actual production, availability, demand, transportation, population, and risk. Do not give every Homie unlimited money or resources.
+
+All transactions must have auditable records and balanced transfers. A resource leaving one inventory must arrive in another inventory, be consumed, or be accounted for as loss. Prevent duplication and double counting.
+
+UI: Add an individual Wealth/Economy view to each Homie's inspector, showing current assets, liabilities, income, expenses, net worth, and transaction history. Also provide household and community summaries.
+
+============================================================
+OPERATION 13 — CREATE YOUR HOMIE
+============================================================
+
+Create a real character-creation flow accessible when starting a New Game.
+
+The player can:
+1. Choose Male or Female.
+2. Enter a character name.
+3. Review the generated character.
+4. Review an automatically generated adult spouse of the opposite sex.
+5. Optionally reroll the spouse before confirmation.
+6. Confirm and begin the world.
+
+The spouse must be a real autonomous Homie with unique genetics, appearance, personality, skills, strengths, weaknesses, preferences, wealth, inventory, family history, genealogy, and independent goals/behavior.
+
+The player and spouse form the royal household.
+
+CRITICAL POPULATION RULE
+The existing ten original founders must remain. The royal couple is additional, not a replacement for the founders. The new game's starting population must clearly account for:
+- 10 original founders.
+- 1 player-created Homie.
+- 1 generated spouse.
+TOTAL: 12 Homies.
+
+If the current architecture makes this population design impossible without breaking an existing system, explain the precise conflict before changing the design. Do not silently remove or replace founders.
+
+The player character must be recorded in the permanent genealogy system and follow the same biological and simulation rules as other Homies.
+
+============================================================
+OPERATION 14 — KINGDOM, ROYAL DYNASTY AND TAXATION
+============================================================
+
+The player becomes ruler of the starting civilization. A male player is King; a female player is Queen. The spouse becomes royal consort.
+
+Create a real royal household, dynasty, treasury, family tree, and succession system.
+
+ROYAL POWERS
+- Establish tax policies.
+- Collect resources and currency.
+- View kingdom income and expenses.
+- Manage the royal treasury.
+- Spend treasury resources on public projects.
+- Support construction and infrastructure.
+- Provide resources to communities.
+- Establish laws and policies.
+- Influence community development.
+
+TAX CONTROLS
+
+Implement tax rates from 1% to 100%, with independent rates for:
+- Currency income.
+- Food production.
+- Agriculture.
+- Timber and plants.
+- Stone and minerals.
+- Manufactured and crafted goods.
+- Trade and business income.
+- Other applicable resources.
+
+Provide a global rate with optional category-specific overrides.
+
+Tax only legitimate taxable production, income, or transactions. Do not tax the same resource repeatedly as it moves through inventories. Do not silently confiscate existing personal stockpiles.
+
+Every collection must record:
+- Homie or household taxed.
+- Tax category.
+- Taxable amount.
+- Rate.
+- Amount collected.
+- Amount remaining.
+- Amount transferred to the royal treasury.
+
+The royal treasury must separately track currency and each collected resource. Treasury assets must not be confused with private, household, or community assets.
+
+REALISTIC CONSEQUENCES
+
+Low taxes may encourage productivity, business growth, savings, trade, population satisfaction, and private investment.
+
+High taxes may cause reduced savings, reduced investment, lower production incentives, less trade, economic hardship, dissatisfaction, migration, reduced loyalty, community unrest, rebellion, or overthrow.
+
+At 100% taxation, consequences should be severe and believable. Homies should remember their experiences with the ruler and respond according to circumstances, personality, wealth, needs, and community relationships.
+
+Taxation must affect the actual economy, not just a cosmetic slider.
+
+ROYAL FAMILY AND SUCCESSION
+
+The player and spouse can reproduce naturally. Children inherit appropriate genetic traits and family relationships, grow, learn, develop skills, and eventually participate in society.
+
+Implement inheritance and succession so the dynasty can continue after the player dies. Select the next ruler through a clear, documented succession system. Never invent heirs or silently transfer the throne to an unrelated Homie.
+
+============================================================
+OPERATION 15 — COMPLETE HOMIE LIFE CYCLES: BIRTH TO 120
+============================================================
+
+Every Homie must have a complete, persistent life cycle. Maximum lifespan for this version: 120 years.
+
+LIFE STAGES
+1. Newborn.
+2. Infant.
+3. Child.
+4. Adolescent.
+5. Young adult.
+6. Adult.
+7. Mature adult.
+8. Elder.
+9. Deceased.
+
+Every Homie must display:
+- Exact age.
+- Birth date.
+- Current life stage.
+- Family relationships.
+- Health status.
+- Relevant life events.
+- Death date and cause when applicable.
+
+Implement realistic aging and mortality. Factors may include genetics, health, nutrition, disease, injury, environment, living conditions, and other appropriate biological factors.
+
+Not every Homie should live to 120. Some should die earlier for plausible reasons. No Homie may exceed the 120-year maximum in this version.
+
+Reproduction and fertility must be age-appropriate. Pregnancies, births, aging, mortality, inheritance, and family relationships must all use the universal simulation clock.
+
+PERMANENT GENEALOGY
+
+When a Homie dies:
+- Preserve their complete genealogy record.
+- Record death date and cause when known.
+- Preserve parents, spouse, children, siblings, and descendants.
+- Process inheritance correctly.
+- Preserve lifetime economic history.
+- Preserve cultural and personal history.
+
+Deceased Homies must not disappear from the genealogy archive. The player character follows the same biological rules as every other Homie. The royal dynasty continues through legitimate descendants and succession.
+
+============================================================
+SAVE SYSTEM AND DATA MIGRATION
+============================================================
+
+Upgrade the save architecture to Schema v8 or higher if required by the existing implementation.
+
+- Migrate all existing v1–v7 saves safely.
+- Preserve existing worlds and individual Homies.
+- Preserve genetics, family relationships, construction, resources, and genealogy.
+- Preserve legacy six-founder worlds; do not convert them into ten-founder worlds.
+- Never overwrite a valid existing save with an empty or partially initialized world.
+- Ensure offline progression cannot duplicate economic or biological events.
+- Test save/load repeatedly, including interrupted saves and application restarts.
+- Make migrations idempotent: running the same migration again must not duplicate or corrupt data.
+- Provide rollback/recovery behavior if migration fails.
+
+All new systems must integrate into the existing save architecture.
+
+============================================================
+USER INTERFACE
+============================================================
+
+Provide accessible mobile-landscape interfaces for:
+1. Simulation speed controls.
+2. Current world date and time.
+3. Autosave status.
+4. Offline progress summary.
+5. Create Your Homie.
+6. Player and spouse profiles.
+7. Individual Homie wealth and inventory.
+8. Household economic information.
+9. Kingdom treasury.
+10. Tax policy management.
+11. Royal dynasty and succession.
+12. Homie ages and life stages.
+13. Birth, death, and genealogy history.
+
+Keep the UI clean and readable on mobile. Do not hide essential controls behind tiny buttons or inaccessible menus. Preserve the existing visual identity and navigation patterns.
+
+============================================================
+PERFORMANCE AND VISUAL QUALITY
+============================================================
+
+Mobile landscape is the primary target. Preserve existing graphics settings and visual quality.
+
+At 1×, prioritize detailed individual simulation and visible activity.
+
+At higher speeds, use efficient aggregate simulation, event scheduling, staggered AI, and batched updates. At 100×, the simulation must remain responsive and stable.
+
+Do not allow speed controls to cause runaway CPU usage, memory spikes, browser reloads, corrupted saves, or unresponsive UI.
+
+The improvements must be visible in actual gameplay: active Homies, meaningful economic activity, observable construction, readable population information, and a living world that changes over time. Do not substitute static dashboards for simulation.
+
+============================================================
+REQUIRED TESTING AND ACCEPTANCE
+============================================================
+
+Add automated tests for:
+- Every simulation speed and pause behavior.
+- Correct simulation clock progression and time conversion.
+- Offline elapsed-time calculations.
+- Short and long offline catch-up.
+- Catch-up interruption and recovery.
+- Autosave and restoration.
+- No duplicate births, deaths, transactions, taxes, production, or construction events.
+- Individual wealth and inventories.
+- Resource accounting and transaction balance.
+- Household ownership.
+- Character creation and spouse generation.
+- Preservation of all ten original founders.
+- Total initial population of twelve.
+- Tax rates of 1%, 5%, 10%, 25%, 50%, 75%, 99%, and 100%.
+- Tax collection without double taxation.
+- Treasury accounting.
+- Economic consequences of high taxation.
+- Birth and inheritance.
+- All life stages.
+- Maximum age of 120 years.
+- Death and genealogy preservation.
+- Royal succession.
+- Legacy save migrations v1–v7.
+- Existing Operations 1–10 functionality.
+
+Run TypeScript checks, automated tests, and production builds. Test actual mobile-landscape gameplay; automated tests alone are insufficient.
+
+FINAL PLAYABLE ACCEPTANCE TEST
+
+Start a completely new game.
+
+1. Create a male or female player character, enter a name, and generate the opposite-sex spouse.
+2. Verify all ten original founders still exist. Confirm twelve starting Homies total.
+3. Run the world at 1×, then test 10×, 50×, and 100×.
+4. Close or background the application. Return later and verify the world advanced by the correct amount of simulated time.
+5. Inspect Homies and confirm ages, wealth, resources, family relationships, and activities change naturally.
+6. Set different tax rates and verify actual collections, treasury growth, and realistic population/economic consequences.
+7. Advance the simulation through births, aging, and deaths. Verify genealogy, inheritance, and royal succession remain intact.
+8. Reload the game repeatedly and verify no progress, population, wealth, or event duplication/loss.
+
+============================================================
+IMPLEMENTATION AND DELIVERY RULES
+============================================================
+
+1. Inspect the current repository and architecture before changing anything.
+2. Verify the latest GitHub main branch and work from the newest code.
+3. Preserve all existing features and working systems.
+4. Implement Operations 10–15 as connected, playable systems—not isolated mockups.
+5. Do not create decorative UI disconnected from real simulation data.
+6. Do not claim a feature is complete unless it is implemented and tested.
+7. Fix regressions before declaring completion.
+8. Document limitations honestly.
+9. Provide a detailed report listing changed files, completed features, tests, and remaining issues.
+10. Commit and push to a dedicated feature branch and open a pull request against main.
+11. Do not merge into main without explicit approval.
+
+FINAL GOAL
+
+Deliver a major, demonstrable improvement to MICROVERSE: a persistent living civilization with real time progression up to 100×, reliable autosave and offline resume, individual wealth and resource ownership, a player-created royal Homie and spouse, meaningful taxation and consequences, a continuing dynasty, and complete life cycles up to 120 years.
+
+The result must be a functioning living civilization—not simply a collection of menus, counters, or promises.

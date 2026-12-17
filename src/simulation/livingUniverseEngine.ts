@@ -4,6 +4,7 @@ import type {
   ChronicleEvent,
   CivilizationControlMode,
   CommodityId,
+  DirectOrderKind,
   EconomyState,
   FunctionalSpeciesId,
   GuidancePriority,
@@ -12,8 +13,12 @@ import type {
   LivingUniverseState,
   MarketCommodity,
   MonetaryStage,
+  PlayerCharacterCreationConfig,
+  ResourceItemKey,
+  SimulationSpeed,
   SpaceMilestone,
   SpaceProgramState,
+  TaxCategoryId,
 } from '../types/livingUniverse';
 import { createSeededRng } from '../procedural/noise';
 import { ProceduralPlanetGenerator, latLonToDirection } from '../procedural/planetGenerator';
@@ -86,6 +91,51 @@ import {
   stepLivingConstruction,
 } from './livingConstruction';
 import type { ConstructionBuildingKind } from '../types/livingUniverse';
+import {
+  INITIAL_SIM_HOURS,
+  createInitialSimulationClock,
+  formatCalendarDate,
+  hydrateSimulationClock,
+  processOfflineCatchUp,
+  setClockSpeed,
+  toggleClockPause,
+  type OfflineCatchUpOptions,
+  type OfflineCatchUpResult,
+} from './simulationClock';
+import {
+  DEFAULT_PLAYER_CREATION_CONFIG,
+  createInitialRoyalTreasury,
+  createInitialTaxPolicy,
+  createRoyalCoupleAndDynasty,
+  evaluateKingdomSentiment,
+  resolveRoyalSuccession,
+  spendRoyalTreasury,
+} from './royalDynasty';
+import {
+  createInitialHomieEconomicProfile,
+  initializeEconomyEntities,
+  processHomieEstateInheritance,
+  stepLivingEconomyAndTaxation,
+} from './homieEconomy';
+import {
+  createInitialPlayerControl,
+  createSixFoundingClans,
+  hydrateClansForSave,
+  issueDirectSovereignOrder,
+  setPlayerSovereignControlMode,
+  stepClanCivilizationAndDiplomacy,
+  stepPlayerDirectControl,
+} from './clansAndControl';
+import {
+  createInitialPhysicalStockpiles,
+  createInitialResourceAudit,
+  hydratePhysicalStockpiles,
+  stepPhysicalStockpilesAndSpoilage,
+} from './physicalStockpiles';
+import {
+  createInitialLearningTelemetry,
+  stepLivingEcologyAndLearning,
+} from './livingEcologyLearning';
 
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
@@ -261,6 +311,7 @@ export function resolveHabitableAnchor(generator: ProceduralPlanetGenerator): Ge
 export function createInitialLivingUniverse(
   generator: ProceduralPlanetGenerator,
   startingCoords?: GeoCoordinates,
+  playerConfig?: PlayerCharacterCreationConfig,
 ): LivingUniverseState {
   const seed = generator.params.seed;
   generator.setHabitatSculptEdits([]);
@@ -279,26 +330,67 @@ export function createInitialLivingUniverse(
     seed,
   );
   const settlement = hydrateSettlementForOp5(rawSettlement);
-  // Operation 8: 10 Original Founders (5M/5F) — 1 special original pair at selected site + 4 couples across 4 distinct habitable regions
+
+  // Operation 8: Preserve ALL 10 Original Founders (5M/5F) across 5 distinct habitable regions
   const op8Init = createTenFoundersAndGenealogy(generator, anchor, settlement);
+
+  // Operation 13 & 14: Create Player-Created Royal Sovereign + Opposite-Sex Autonomous Spouse
+  // ADDED alongside the 10 original founders = 12 starting Homies total (6 distinct Founding Clans)
+  const resolvedPlayerName = playerConfig?.name?.trim() || DEFAULT_PLAYER_CREATION_CONFIG.name;
+  const resolvedPlayerSex: 'male' | 'female' =
+    playerConfig?.sex === 'female'
+      ? 'female'
+      : playerConfig?.sex === 'male'
+        ? 'male'
+        : DEFAULT_PLAYER_CREATION_CONFIG.sex;
+  const effectivePlayerConfig: PlayerCharacterCreationConfig = {
+    ...DEFAULT_PLAYER_CREATION_CONFIG,
+    ...(playerConfig ?? {}),
+    name: resolvedPlayerName,
+    sex: resolvedPlayerSex,
+    spouseSeed: playerConfig?.spouseSeed?.trim() || DEFAULT_PLAYER_CREATION_CONFIG.spouseSeed,
+    kingdomName: playerConfig?.kingdomName?.trim() || `Kingdom of ${resolvedPlayerName}`,
+  };
+  const royalInit = createRoyalCoupleAndDynasty({
+    config: effectivePlayerConfig,
+    worldSeed: seed,
+    primaryRegion: op8Init.regionalCommunities[0],
+    settlement,
+    existingArchive: op8Init.genealogyArchive,
+  });
+
+  const combinedRawHomies = [...op8Init.homies, royalInit.playerHomie, royalInit.spouseHomie];
+
+  // Master Evolution: Establish all 6 distinct Founding Clans (1 Royal Clan + 5 Original Founding Clans)
+  // with verified non-overlapping habitable coordinates!
+  const sixClansInit = createSixFoundingClans({
+    generator,
+    regionalCommunities: op8Init.regionalCommunities,
+    homies: combinedRawHomies,
+    archive: royalInit.updatedArchive,
+    royalDynasty: royalInit.royalDynasty,
+    preferredRoyalCoords: startingCoords ?? null,
+  });
+
   const culturalTraditions = createInitialCulturalTraditions(
     op8Init.regionalCommunities,
-    op8Init.homies,
+    sixClansInit.homies,
   );
   const regionalCommunities = op8Init.regionalCommunities.map((reg) => ({
     ...reg,
+    memberIds: [...reg.memberIds],
     traditionIds: culturalTraditions.filter((t) => t.regionId === reg.id).map((t) => t.id),
   }));
-  const homies = op8Init.homies.map((h) => ({
+  const homiesWithCulture = sixClansInit.homies.map((h) => ({
     ...h,
     culturalTraditionIds: culturalTraditions
       .filter((t) => t.adopterIds.includes(h.id))
       .map((t) => t.id),
   }));
-  settlement.populationCount = homies.length;
+  settlement.populationCount = homiesWithCulture.length;
 
-  const organizations = createInitialOrganizationsOp5(homies, settlement, 1);
-  for (const h of homies) {
+  const organizations = createInitialOrganizationsOp5(homiesWithCulture, settlement, 1);
+  for (const h of homiesWithCulture) {
     const org = organizations.find((o) => o.memberIds.includes(h.id));
     if (org) h.organizationId = org.id;
   }
@@ -306,10 +398,10 @@ export function createInitialLivingUniverse(
     ...m,
     physicsSpec: MATERIAL_PHYSICS_LIBRARY[m.id] ?? m.physicsSpec,
   }));
-  const constructionProjects = createInitialConstructionProjects(
+  const rawConstructionProjects = createInitialConstructionProjects(
     generator,
     regionalCommunities,
-    homies,
+    homiesWithCulture,
     materials,
   );
   const undergroundFoundation = createUndergroundConstructionFoundation();
@@ -330,14 +422,41 @@ export function createInitialLivingUniverse(
   const economy: EconomyState = {
     ...baseEconomy,
     exchangeLedger: createInitialExchangeLedger(),
-    contributionRecords: createInitialContributionRecords(homies),
+    contributionRecords: createInitialContributionRecords(homiesWithCulture),
     futureEconomicFoundations: createFutureEconomicFoundations(),
   };
+
+  // Operation 10 & 12: Initialize individual Homie wealth, distinct households, businesses & construction ownership
+  const econEntities = initializeEconomyEntities({
+    homies: homiesWithCulture,
+    regionalCommunities,
+    constructionProjects: rawConstructionProjects,
+    economy,
+    simDay: 1,
+    seed,
+  });
+  const homies = econEntities.homies;
+  const constructionProjects = econEntities.constructionProjects;
+  const households = econEntities.households;
+  const businesses = econEntities.businesses;
+
   const council = electCommunityCouncil(homies, settlement, economy, 1);
   const spaceProgram = createInitialSpaceProgram();
+  const simulationClock = createInitialSimulationClock(Date.now(), INITIAL_SIM_HOURS);
+  const kingdomSentiment = evaluateKingdomSentiment(royalInit.taxPolicy, homies, royalInit.kingdomSentiment, 1);
 
   const primaryRegion = regionalCommunities[0];
   const chronicle: ChronicleEvent[] = [
+    {
+      id: 'chr-init-royal',
+      day: 1,
+      hour: 10.5,
+      season: 'Spring',
+      category: 'society',
+      title: `${royalInit.royalDynasty.kingdomName} Proclaimed`,
+      detail: `${royalInit.playerHomie.royalTitle} ${royalInit.playerHomie.name} and Royal Consort ${royalInit.spouseHomie.name} established ${royalInit.royalDynasty.dynastyName} at ${primaryRegion?.regionLabel ?? 'Verdant Haven'} alongside all 10 original founders (12 living Homies total).`,
+      actors: [royalInit.playerHomie.name, royalInit.spouseHomie.name],
+    },
     {
       id: 'chr-init-transport',
       day: 1,
@@ -346,7 +465,7 @@ export function createInitialLivingUniverse(
       category: 'society',
       title: 'Ten Original Founders Arrive Across Five Regions',
       detail: `Orin & Sera (First Dawn Lineage) touched down at ${primaryRegion?.regionLabel ?? 'Verdant Haven'} aboard ${primaryRegion?.transportArrival.vehicleName ?? 'Pioneer Pod Aurora-1'}, while four companion expedition couples landed across four distinct habitable regions—including cold-adapted lineages in the cooler highlands.`,
-      actors: homies.map((h) => h.name),
+      actors: op8Init.homies.map((h) => h.name),
     },
     {
       id: 'chr-init-1',
@@ -355,7 +474,7 @@ export function createInitialLivingUniverse(
       season: 'Spring',
       category: 'society',
       title: 'Verdant Haven & Regional Hearths Founded',
-      detail: `Ten autonomous Homies (5 male, 5 female) established Verdant Haven at ${Math.abs(anchor.lat).toFixed(1)}°${anchor.lat >= 0 ? 'N' : 'S'}, ${Math.abs(anchor.lon).toFixed(1)}°${anchor.lon >= 0 ? 'E' : 'W'} and four companion camps with five cooperative workplaces and a community council coordinated by ${council.coordinatorName}.`,
+      detail: `Twelve autonomous Homies (10 original founders + royal couple) established Verdant Haven at ${Math.abs(anchor.lat).toFixed(1)}°${anchor.lat >= 0 ? 'N' : 'S'}, ${Math.abs(anchor.lon).toFixed(1)}°${anchor.lon >= 0 ? 'E' : 'W'} with distinct households, private workshops, and a community council coordinated by ${council.coordinatorName}.`,
       actors: homies.map((h) => h.name),
     },
     {
@@ -370,6 +489,11 @@ export function createInitialLivingUniverse(
     },
   ];
 
+  const physicalStockpiles = createInitialPhysicalStockpiles(sixClansInit.clans, 1);
+  const playerControl = createInitialPlayerControl(homies);
+  const resourceAudit = createInitialResourceAudit();
+  const learningTelemetry = createInitialLearningTelemetry();
+
   return {
     version: 3,
     seed,
@@ -381,10 +505,11 @@ export function createInitialLivingUniverse(
       coords: { ...anchor },
       history:
         primaryRegion?.transportArrival.history ??
-        'The primary founding pair landed at Verdant Haven while four companion expedition shuttles established regional hearths across Genesis.',
+        'The primary founding pair landed at Verdant Haven while four companion expedition shuttles and the Royal Vessel established six founding clans across Genesis.',
     },
     paused: false,
     timeScale: 1,
+    simulationClock,
     environment,
     ecosystem: {
       regionalFloraBiomass: Math.round(foodWeb.floraBiomass),
@@ -409,12 +534,35 @@ export function createInitialLivingUniverse(
     prototypeProjects: [],
     directDirectives: [],
     earthState,
-    genealogyArchive: op8Init.genealogyArchive,
+    genealogyArchive: sixClansInit.archive,
     regionalCommunities,
     hybridCompatibilityMatrix: op8Init.hybridCompatibilityMatrix,
     culturalTraditions,
     constructionProjects,
     undergroundFoundation,
+    households,
+    businesses,
+    auditedLedger: [],
+    royalDynasty: royalInit.royalDynasty,
+    royalTreasury: royalInit.royalTreasury,
+    taxPolicy: royalInit.taxPolicy,
+    kingdomSentiment,
+    playerCharacterConfig: effectivePlayerConfig,
+    clans: sixClansInit.clans,
+    physicalStockpiles,
+    playerControl,
+    resourceAudit,
+    homieWildlingEncounters: [],
+    learningTelemetry,
+    diagnosticLog: [
+      {
+        id: 'diag-world-init',
+        simDay: 1,
+        category: 'sim',
+        severity: 'info',
+        message: `Initialized ${sixClansInit.clans.length} founding clans (${homies.length} Homies, ${physicalStockpiles.length} physical stockpiles, ${wildlings.length} Wildlings).`,
+      },
+    ],
     aiSchedulerStats: {
       lastTickUpdatedAgents: homies.length,
       totalLivingHomies: homies.length,
@@ -455,6 +603,10 @@ function appendChronicle(
 export interface StepLivingUniverseOptions {
   focusCoords?: GeoCoordinates | null;
   followedWildlingId?: string | null;
+  /** High-speed (10x-100x) & offline chunk aggregate mode for responsive mobile performance */
+  fastAggregate?: boolean;
+  /** True when invoked from deterministic offline progression catch-up */
+  isOfflineCatchUp?: boolean;
 }
 
 export function stepLivingUniverse(
@@ -468,14 +620,31 @@ export function stepLivingUniverse(
   const stepStartMs = typeof performance !== 'undefined' ? performance.now() : 0;
   const prevTicks = state.simTelemetry?.tickCount ?? 0;
   const nextTickCount = prevTicks + 1;
+  const fastAggregate = Boolean(options?.fastAggregate);
+
+  // 0. Authoritative Universal Simulation Clock (Operation 11)
+  const prevClock = hydrateSimulationClock(
+    state.simulationClock,
+    state.environment.simDay,
+    state.environment.simHour,
+    state.paused,
+    state.timeScale,
+  );
+  const nextTotalSimHours = prevClock.totalSimHours + deltaSimHours;
+  const cal = formatCalendarDate(nextTotalSimHours);
 
   const rng = createSeededRng(
-    `${state.seed}:tick:${state.environment.simDay}:${Math.round(state.environment.simHour * 100)}:${nextTickCount}`,
+    `${state.seed}:tick:${cal.simDay}:${Math.round(nextTotalSimHours * 100)}:${nextTickCount}`,
   );
 
-  // 1. Step planetary environment & weather cells
+  // 1. Step planetary environment & weather cells — locked to universal clock
   const envStep = stepEnvironmentSimulation(state.environment, deltaSimHours, state.seed);
-  const nextEnv = envStep.next;
+  const nextEnv = {
+    ...envStep.next,
+    simDay: cal.simDay,
+    simHour: Math.round((cal.simHour + cal.simMinute / 60) * 100) / 100,
+    season: cal.season,
+  };
   let chronicle = state.chronicle;
 
   if (envStep.notableWeatherEvent) {
@@ -496,13 +665,14 @@ export function stepLivingUniverse(
   generator.setHabitatSculptEdits(sculptEdits);
 
   // 2. Step all Wildlings across all 6 live biological families (8 species) with SpatialWildlingGrid + 3-tier LOD scheduling
+  const wildlingStepHours = fastAggregate ? Math.min(deltaSimHours, 4) : deltaSimHours;
   const wildlingStep = stepAllWildlingsAutonomy({
     wildlings: state.wildlings,
     generator,
     environment: nextEnv,
     foodWeb: state.foodWeb,
     preyIndex: state.ecosystem.preyPopulationIndex,
-    deltaSimHours,
+    deltaSimHours: wildlingStepHours,
     rng,
     focusCoords: options?.focusCoords ?? state.settlement.coords,
     followedWildlingId: options?.followedWildlingId ?? null,
@@ -573,6 +743,7 @@ export function stepLivingUniverse(
 
   // 4. Step Homies field science & discoveries, then Operation 5 autonomous civilization systems
   const settlementClimate = evaluateRegionalClimate(generator, nextEnv, state.settlement.coords);
+  const movementStepHours = fastAggregate ? Math.min(deltaSimHours, 6) : deltaSimHours;
   const homiesBaseResult = stepHomiesAndKnowledge({
     homies: state.homies,
     knowledge: state.knowledge,
@@ -588,7 +759,7 @@ export function stepLivingUniverse(
     simHour: nextEnv.simHour,
     controlMode: state.economy.controlMode,
     guidancePriority: state.economy.guidancePriority,
-    deltaSimHours,
+    deltaSimHours: movementStepHours,
     rng,
   });
 
@@ -623,7 +794,7 @@ export function stepLivingUniverse(
     simHour: nextEnv.simHour,
     controlMode: state.economy.controlMode,
     guidancePriority: state.economy.guidancePriority,
-    deltaSimHours,
+    deltaSimHours: movementStepHours,
     rng,
   });
 
@@ -644,6 +815,13 @@ export function stepLivingUniverse(
       ev.actors,
     );
   }
+
+  // Snapshot direct-controlled sovereign position from pre-step state so autonomous Op5 facility routing never overrides player movement
+  const directControlActiveId =
+    state.playerControl?.mode === 'direct' ? state.playerControl.controlledHomieId : null;
+  const directControlPrevCoords = directControlActiveId
+    ? state.homies.find((h) => h.id === directControlActiveId)?.coords ?? null
+    : null;
 
   // 4.2. Operations 8, 9 & 10 — Living Population/Genetics, Living Construction & Autonomous Intelligence/Culture
   const op8Hydrated =
@@ -691,7 +869,7 @@ export function stepLivingUniverse(
           ? -2
           : 1;
 
-  // Operation 8 step: aging, cold-weather adaptation, partnering, gestation/births, natural mortality, Genealogy Archive
+  // Operation 8 & 15 step: exact 0-120 calendar aging, cold-weather adaptation, partnering, births, multi-factor mortality, Genealogy Archive
   const op8Step = stepHomiePopulationAndGenetics({
     homies: op8Hydrated.homies,
     regionalCommunities: op8Hydrated.regionalCommunities,
@@ -705,6 +883,7 @@ export function stepLivingUniverse(
     seed: state.seed,
     housingCapacity: 14 + preBuildBonuses.housingCapacityBonus,
     foodReserve: state.economy.commodities.food.supply,
+    totalSimHours: nextTotalSimHours,
   });
 
   // Operation 10 step: real resource-consuming staged construction, worker roles, interruptions & durability
@@ -758,13 +937,295 @@ export function stepLivingUniverse(
     );
   }
 
-  homiesResult.homies = op9Step.homies;
+  // Operation 10, 12, 14 & 15: Hydrate economy entities, initialize newborns, process estate inheritances,
+  // resolve legitimate Royal Succession, evaluate tax sentiment, and step audited living economy
+  const baseEconInit =
+    state.households && state.businesses
+      ? {
+          homies: op9Step.homies,
+          households: state.households,
+          businesses: state.businesses,
+          constructionProjects: op10Step.projects,
+        }
+      : initializeEconomyEntities({
+          homies: op9Step.homies,
+          regionalCommunities: op8Step.regionalCommunities,
+          constructionProjects: op10Step.projects,
+          economy: op5Result.economy,
+          simDay: nextEnv.simDay,
+          seed: state.seed,
+          existingHouseholds: state.households,
+          existingBusinesses: state.businesses,
+        });
+
+  let workingHomies = baseEconInit.homies;
+  let workingHouseholds = baseEconInit.households.map((hh) => ({
+    ...hh,
+    memberIds: [...hh.memberIds],
+  }));
+  let workingBusinesses = baseEconInit.businesses;
+  let workingProjects = baseEconInit.constructionProjects;
+  let workingArchive = op8Step.genealogyArchive;
+  let workingLedger = [...(state.auditedLedger ?? [])];
+
+  // Attach initial economic profiles & parent households to newly born Homies
+  if (op8Step.newlyBornIds.length > 0) {
+    const homieById = new Map(workingHomies.map((h) => [h.id, h]));
+    workingHomies = workingHomies.map((h) => {
+      if (!op8Step.newlyBornIds.includes(h.id)) return h;
+      const parentId = h.parentIds?.[0];
+      const parent = parentId ? homieById.get(parentId) : undefined;
+      const hhId = parent?.householdId ?? workingHouseholds[0]?.id;
+      if (hhId) {
+        const hh = workingHouseholds.find((item) => item.id === hhId);
+        if (hh && !hh.memberIds.includes(h.id)) {
+          hh.memberIds.push(h.id);
+        }
+      }
+      return {
+        ...h,
+        householdId: hhId,
+        economicProfile: h.economicProfile ?? createInitialHomieEconomicProfile(h, state.seed),
+      };
+    });
+  }
+
+  // Process exact debt-settled estate inheritance for every deceased Homie
+  let rulerDeathCause: string | null = null;
+  for (const dead of op8Step.newlyDeceased) {
+    if (state.royalDynasty && dead.homie.id === state.royalDynasty.currentRulerId) {
+      rulerDeathCause = dead.cause;
+    }
+    const inheritRes = processHomieEstateInheritance({
+      deceased: dead.homie,
+      deathDate: dead.deathDate,
+      livingHomies: workingHomies,
+      households: workingHouseholds,
+      businesses: workingBusinesses,
+      constructionProjects: workingProjects,
+      archive: workingArchive,
+      auditedLedger: workingLedger,
+      economy: op5Result.economy,
+    });
+    workingHomies = inheritRes.livingHomies;
+    workingHouseholds = inheritRes.households;
+    workingBusinesses = inheritRes.businesses;
+    workingProjects = inheritRes.constructionProjects;
+    workingArchive = inheritRes.archive;
+    workingLedger = inheritRes.auditedLedger;
+    if (inheritRes.chronicleEvent) {
+      chronicle = appendChronicle(
+        chronicle,
+        inheritRes.chronicleEvent.day,
+        inheritRes.chronicleEvent.hour,
+        inheritRes.chronicleEvent.season,
+        inheritRes.chronicleEvent.category,
+        inheritRes.chronicleEvent.title,
+        inheritRes.chronicleEvent.detail,
+        inheritRes.chronicleEvent.actors,
+      );
+    }
+  }
+
+  // Resolve legitimate biological-descendant Royal Succession (or honest Interregnum)
+  let workingDynasty = state.royalDynasty;
+  if (workingDynasty) {
+    const succRes = resolveRoyalSuccession({
+      dynasty: workingDynasty,
+      archive: workingArchive,
+      livingHomies: workingHomies,
+      totalSimHours: nextTotalSimHours,
+      causeOfEnd: rulerDeathCause ?? 'Passing of the sovereign',
+    });
+    workingDynasty = succRes.dynasty;
+    workingHomies = succRes.homies;
+    workingArchive = succRes.archive;
+    if (succRes.chronicleEvent) {
+      chronicle = appendChronicle(
+        chronicle,
+        succRes.chronicleEvent.day,
+        succRes.chronicleEvent.hour,
+        succRes.chronicleEvent.season,
+        succRes.chronicleEvent.category,
+        succRes.chronicleEvent.title,
+        succRes.chronicleEvent.detail,
+        succRes.chronicleEvent.actors,
+      );
+    }
+  }
+
+  // Evaluate Royal Tax Policy sentiment, loyalty, unrest & rebellion consequences
+  const activeTaxPolicy = state.taxPolicy ?? createInitialTaxPolicy();
+  let workingTreasury = state.royalTreasury ?? createInitialRoyalTreasury();
+  const nextKingdomSentiment = evaluateKingdomSentiment(
+    activeTaxPolicy,
+    workingHomies,
+    state.kingdomSentiment,
+    deltaSimHours,
+  );
+
+  // Deduct active Royal Law upkeep honestly from Royal Treasury
+  const dailyLawUpkeep = activeTaxPolicy.laws
+    .filter((l) => l.enacted)
+    .reduce((acc, l) => acc + l.treasuryUpkeepPerDay, 0);
+  if (dailyLawUpkeep > 0 && workingTreasury.currency > 0) {
+    const upkeepCost = Math.min(
+      workingTreasury.currency,
+      Math.round(dailyLawUpkeep * (deltaSimHours / 24) * 100) / 100,
+    );
+    workingTreasury = {
+      ...workingTreasury,
+      currency: Math.round((workingTreasury.currency - upkeepCost) * 100) / 100,
+      totalSpentCurrency: Math.round((workingTreasury.totalSpentCurrency + upkeepCost) * 100) / 100,
+    };
+  }
+
+  if (nextKingdomSentiment.overthrown && !state.kingdomSentiment?.overthrown) {
+    chronicle = appendChronicle(
+      chronicle,
+      nextEnv.simDay,
+      nextEnv.simHour,
+      nextEnv.season,
+      'society',
+      'Tax Rebellion Overthrows Royal Tax Collection',
+      'Sustained extreme taxation collapsed public loyalty. Communities refuse further royal tax levies until tax rates are lowered and trust is restored.',
+      [workingDynasty?.kingdomName ?? 'Verdant Haven'],
+    );
+  }
+
+  // Step integrated individual Homie economy, businesses, households, construction transfers & single-point taxation
+  const econStep = stepLivingEconomyAndTaxation({
+    homies: workingHomies,
+    households: workingHouseholds,
+    businesses: workingBusinesses,
+    constructionProjects: workingProjects,
+    materials: op10Step.materials,
+    economy: op5Result.economy,
+    taxPolicy: activeTaxPolicy,
+    royalTreasury: workingTreasury,
+    kingdomSentiment: nextKingdomSentiment,
+    auditedLedger: workingLedger,
+    simDay: nextEnv.simDay,
+    simYear: cal.year,
+    stepHours: deltaSimHours,
+    seed: state.seed,
+  });
+
+  homiesResult.homies = econStep.homies;
   homiesResult.knowledge = op9Step.knowledge;
   homiesResult.materials = op10Step.materials;
   homiesResult.settlement = {
     ...homiesResult.settlement,
-    populationCount: op9Step.homies.length,
+    populationCount: econStep.homies.length,
   };
+
+  // 4.4. Master Evolution: 6 Founding Clans, Cam Direct Control, Physical Stockpiles & Spoilage,
+  // 3-Layer Self-Learning & Perceptual Homie-Wildling Ecology Feedback
+  const clansHydrated = hydrateClansForSave({
+    existingClans: state.clans,
+    generator,
+    regionalCommunities: op8Step.regionalCommunities,
+    homies: homiesResult.homies,
+    archive: workingArchive,
+    royalDynasty: workingDynasty,
+  });
+
+  const clanStep = stepClanCivilizationAndDiplomacy({
+    clans: clansHydrated.clans,
+    homies: clansHydrated.homies,
+    archive: clansHydrated.archive,
+    newlyBornIds: op8Step.newlyBornIds,
+    newlyDeceasedIds: op8Step.newlyDeceased.map((d) => d.homie.id),
+    constructionProjects: econStep.constructionProjects,
+    simDay: nextEnv.simDay,
+    simHour: nextEnv.simHour,
+    stepHours: deltaSimHours,
+    seed: state.seed,
+  });
+  workingArchive = clanStep.archive;
+
+  const baseStockpiles = hydratePhysicalStockpiles(
+    state.physicalStockpiles,
+    clanStep.clans,
+    nextEnv.simDay,
+  );
+  const baseAudit = state.resourceAudit ?? createInitialResourceAudit();
+
+  const homiesForDirectControl =
+    directControlActiveId && directControlPrevCoords
+      ? clanStep.homies.map((h) =>
+          h.id === directControlActiveId ? { ...h, coords: { ...directControlPrevCoords } } : h,
+        )
+      : clanStep.homies;
+
+  const directControlStep = stepPlayerDirectControl({
+    control: state.playerControl,
+    homies: homiesForDirectControl,
+    stockpiles: baseStockpiles,
+    resourceAudit: baseAudit,
+    simDay: nextEnv.simDay,
+    stepHours: deltaSimHours,
+  });
+
+  const stockpileStep = stepPhysicalStockpilesAndSpoilage({
+    stockpiles: directControlStep.stockpiles,
+    clans: clanStep.clans,
+    homies: directControlStep.homies,
+    economy: op5Result.economy,
+    weather: settlementClimate.condition,
+    seasonTempOffsetC,
+    simDay: nextEnv.simDay,
+    stepHours: deltaSimHours,
+    prevAudit: directControlStep.resourceAudit,
+    directControlledHomieId:
+      directControlStep.control.mode === 'direct'
+        ? directControlStep.control.controlledHomieId
+        : null,
+  });
+
+  const ecoLearnStep = stepLivingEcologyAndLearning({
+    homies: stockpileStep.homies,
+    wildlings: nextWildlings,
+    clans: clanStep.clans,
+    foodWeb: nextFoodWeb,
+    prevEncounters: state.homieWildlingEncounters,
+    prevTelemetry: state.learningTelemetry,
+    simDay: nextEnv.simDay,
+    simHour: nextEnv.simHour,
+    stepHours: deltaSimHours,
+    seed: state.seed,
+  });
+
+  homiesResult.homies = ecoLearnStep.homies;
+  const finalWildlings = ecoLearnStep.wildlings;
+  const finalFoodWeb = ecoLearnStep.foodWeb;
+  const finalClans = ecoLearnStep.clans;
+  const finalStockpiles = stockpileStep.stockpiles;
+  const finalResourceAudit = stockpileStep.audit;
+  const finalPlayerControl = directControlStep.control;
+  const finalEncounters = ecoLearnStep.encounters;
+  const finalLearningTelemetry = ecoLearnStep.telemetry;
+
+  for (const extraEv of [...clanStep.chronicleAdditions, ...ecoLearnStep.chronicleAdditions]) {
+    chronicle = appendChronicle(
+      chronicle,
+      extraEv.day,
+      extraEv.hour,
+      nextEnv.season,
+      extraEv.category,
+      extraEv.title,
+      extraEv.detail,
+      extraEv.actors,
+    );
+  }
+
+  const nextDiagnosticLog = [
+    ...ecoLearnStep.diagnostics,
+    ...stockpileStep.diagnostics,
+    ...directControlStep.diagnostics,
+    ...clanStep.diagnostics,
+    ...(state.diagnosticLog ?? []),
+  ].slice(0, 80);
 
   // 4.5. Step Operation 6 Planetary Earth Simulation (aquifers, soil fertility, sea-level drift, tectonic/flood events)
   const prevEarthState = hydratePlanetaryEarthState(
@@ -952,20 +1413,27 @@ export function stepLivingUniverse(
     return { ...m, unlocked };
   });
 
+  const nextClock = {
+    ...prevClock,
+    totalSimHours: nextTotalSimHours,
+    lastProcessedCheckpointHours: Math.max(prevClock.lastProcessedCheckpointHours, nextTotalSimHours),
+  };
+
   return {
     ...state,
     version: 3,
+    simulationClock: nextClock,
     environment: nextEnv,
     ecosystem: {
-      regionalFloraBiomass,
+      regionalFloraBiomass: Math.round(finalFoodWeb.floraBiomass),
       preyPopulationIndex,
-      wildlingCount: nextWildlings.length,
-      biodiversityIndex: nextFoodWeb.ecosystemHealthScore,
+      wildlingCount: finalWildlings.length,
+      biodiversityIndex: finalFoodWeb.ecosystemHealthScore,
       carryingCapacity: 40,
     },
-    foodWeb: nextFoodWeb,
+    foodWeb: finalFoodWeb,
     settlement: homiesResult.settlement,
-    wildlings: nextWildlings,
+    wildlings: finalWildlings,
     homies: homiesResult.homies,
     knowledge: homiesResult.knowledge,
     materials: homiesResult.materials,
@@ -991,15 +1459,29 @@ export function stepLivingUniverse(
     prototypeProjects: op5Result.prototypeProjects,
     directDirectives: op5Result.directDirectives,
     earthState: earthStep.next,
-    genealogyArchive: op8Step.genealogyArchive,
+    genealogyArchive: workingArchive,
     regionalCommunities: op8Step.regionalCommunities.map((reg) => ({
       ...reg,
       traditionIds: op9Step.culturalTraditions.filter((t) => t.regionId === reg.id).map((t) => t.id),
     })),
     hybridCompatibilityMatrix: op8Step.hybridCompatibilityMatrix,
     culturalTraditions: op9Step.culturalTraditions,
-    constructionProjects: op10Step.projects,
+    constructionProjects: econStep.constructionProjects,
     undergroundFoundation,
+    households: econStep.households,
+    businesses: econStep.businesses,
+    auditedLedger: econStep.auditedLedger,
+    royalDynasty: workingDynasty,
+    royalTreasury: econStep.royalTreasury,
+    taxPolicy: activeTaxPolicy,
+    kingdomSentiment: nextKingdomSentiment,
+    clans: finalClans,
+    physicalStockpiles: finalStockpiles,
+    playerControl: finalPlayerControl,
+    resourceAudit: finalResourceAudit,
+    homieWildlingEncounters: finalEncounters,
+    learningTelemetry: finalLearningTelemetry,
+    diagnosticLog: nextDiagnosticLog,
     aiSchedulerStats: op9Step.aiSchedulerStats,
     simTelemetry: {
       nearbyCount: wildlingStep.lodCounts.nearby,
@@ -1694,8 +2176,13 @@ export function proposeRegionalConstructionAction(
       },
     };
   const proposer =
-    state.homies.find((h) => (h.regionId ?? 'reg-origin-01') === region.id && (h.lifeStage ?? 'adult') === 'adult') ??
-    state.homies[0];
+    state.homies.find((h) => {
+      const st = h.lifeStage ?? 'adult';
+      return (
+        (h.regionId ?? 'reg-origin-01') === region.id &&
+        (st === 'young_adult' || st === 'adult' || st === 'mature_adult')
+      );
+    }) ?? state.homies[0];
   if (!proposer) {
     return { nextState: state, ok: false, feedback: 'No living Homie available to propose construction.' };
   }
@@ -1762,5 +2249,387 @@ export function studyWildlingCompatibilityAction(
       : 'Compatibility study logged.',
   };
 }
+
+// ============================================================================
+// OPERATIONS 11 & 14: UNIVERSAL SPEED, OFFLINE CATCH-UP, TAXATION & TREASURY ACTIONS
+// ============================================================================
+
+export function setSimulationSpeedAction(
+  state: LivingUniverseState,
+  speed: SimulationSpeed,
+): LivingUniverseState {
+  const clock = hydrateSimulationClock(
+    state.simulationClock,
+    state.environment.simDay,
+    state.environment.simHour,
+    state.paused,
+    state.timeScale,
+  );
+  const nextClock = setClockSpeed(clock, speed);
+  return {
+    ...state,
+    paused: nextClock.pausedByUser,
+    timeScale: nextClock.speed,
+    simulationClock: nextClock,
+  };
+}
+
+export function toggleSimulationPauseAction(state: LivingUniverseState): LivingUniverseState {
+  const clock = hydrateSimulationClock(
+    state.simulationClock,
+    state.environment.simDay,
+    state.environment.simHour,
+    state.paused,
+    state.timeScale,
+  );
+  const nextClock = toggleClockPause(clock);
+  return {
+    ...state,
+    paused: nextClock.pausedByUser,
+    timeScale: nextClock.speed,
+    simulationClock: nextClock,
+  };
+}
+
+export function runWorldOfflineCatchUp(
+  state: LivingUniverseState,
+  generator: ProceduralPlanetGenerator,
+  options?: OfflineCatchUpOptions,
+): OfflineCatchUpResult {
+  return processOfflineCatchUp(
+    state,
+    (s, deltaH, opts) =>
+      stepLivingUniverse(s, generator, deltaH, {
+        fastAggregate: opts.fastAggregate,
+        isOfflineCatchUp: opts.isOfflineCatchUp,
+      }),
+    options,
+  );
+}
+
+export function setGlobalTaxRateAction(
+  state: LivingUniverseState,
+  ratePct: number,
+): { nextState: LivingUniverseState; feedback: string } {
+  const clamped = clamp(Math.round(ratePct), 1, 100);
+  const prevPolicy = state.taxPolicy ?? createInitialTaxPolicy();
+  const nextPolicy = {
+    ...prevPolicy,
+    globalRatePct: clamped,
+    lastPolicyChangeDay: state.environment.simDay,
+  };
+  // Lowering oppressive taxes below 50% allows communities to restore constitutional order after an overthrow
+  const baseSentiment =
+    state.kingdomSentiment?.overthrown && clamped <= 45
+      ? { ...state.kingdomSentiment, overthrown: false }
+      : state.kingdomSentiment;
+  const nextSentiment = evaluateKingdomSentiment(nextPolicy, state.homies, baseSentiment, 2);
+  const chronicle = appendChronicle(
+    state.chronicle,
+    state.environment.simDay,
+    state.environment.simHour,
+    state.environment.season,
+    'player',
+    `Royal Tax Decree: ${clamped}% Global Rate`,
+    `Global royal tax rate set to ${clamped}%. ${nextSentiment.recentConsequenceNote}`,
+    [state.royalDynasty?.kingdomName ?? 'Crown'],
+  );
+  return {
+    nextState: {
+      ...state,
+      taxPolicy: nextPolicy,
+      kingdomSentiment: nextSentiment,
+      chronicle,
+    },
+    feedback: `Global tax rate set to ${clamped}%. ${nextSentiment.recentConsequenceNote}`,
+  };
+}
+
+export function setCategoryTaxOverrideAction(
+  state: LivingUniverseState,
+  category: TaxCategoryId,
+  ratePct: number | null,
+): { nextState: LivingUniverseState; feedback: string } {
+  const prevPolicy = state.taxPolicy ?? createInitialTaxPolicy();
+  const nextOverrides = { ...prevPolicy.categoryOverrides };
+  if (ratePct === null) {
+    delete nextOverrides[category];
+  } else {
+    nextOverrides[category] = clamp(Math.round(ratePct), 1, 100);
+  }
+  const nextPolicy = {
+    ...prevPolicy,
+    categoryOverrides: nextOverrides,
+    lastPolicyChangeDay: state.environment.simDay,
+  };
+  const nextSentiment = evaluateKingdomSentiment(nextPolicy, state.homies, state.kingdomSentiment, 1);
+  const label = category.replace(/_/g, ' ');
+  const msg =
+    ratePct === null
+      ? `Cleared override on ${label} (now follows global ${nextPolicy.globalRatePct}%).`
+      : `Set ${label} tax rate to ${nextOverrides[category]}%.`;
+  return {
+    nextState: {
+      ...state,
+      taxPolicy: nextPolicy,
+      kingdomSentiment: nextSentiment,
+    },
+    feedback: msg,
+  };
+}
+
+export function toggleRoyalLawAction(
+  state: LivingUniverseState,
+  lawId: string,
+): { nextState: LivingUniverseState; feedback: string } {
+  const prevPolicy = state.taxPolicy ?? createInitialTaxPolicy();
+  const target = prevPolicy.laws.find((l) => l.id === lawId);
+  if (!target) {
+    return { nextState: state, feedback: 'Royal law not found.' };
+  }
+  const nextEnacted = !target.enacted;
+  const nextPolicy = {
+    ...prevPolicy,
+    laws: prevPolicy.laws.map((l) =>
+      l.id === lawId
+        ? { ...l, enacted: nextEnacted, enactedDay: nextEnacted ? state.environment.simDay : null }
+        : l,
+    ),
+  };
+  const nextSentiment = evaluateKingdomSentiment(nextPolicy, state.homies, state.kingdomSentiment, 2);
+  const actionLabel = nextEnacted ? 'Enacted' : 'Repealed';
+  const chronicle = appendChronicle(
+    state.chronicle,
+    state.environment.simDay,
+    state.environment.simHour,
+    state.environment.season,
+    'society',
+    `Royal Law ${actionLabel}: ${target.name}`,
+    `${actionLabel} "${target.name}". ${target.description}`,
+    [state.royalDynasty?.kingdomName ?? 'Crown'],
+  );
+  return {
+    nextState: {
+      ...state,
+      taxPolicy: nextPolicy,
+      kingdomSentiment: nextSentiment,
+      chronicle,
+    },
+    feedback: `${actionLabel} ${target.name}.`,
+  };
+}
+
+export function spendRoyalTreasuryAction(
+  state: LivingUniverseState,
+  purpose: 'construction_support' | 'community_aid' | 'public_project',
+  currencyAmount: number,
+  projectId?: string,
+): { nextState: LivingUniverseState; ok: boolean; feedback: string } {
+  const treasury = state.royalTreasury ?? createInitialRoyalTreasury();
+  const clock = hydrateSimulationClock(
+    state.simulationClock,
+    state.environment.simDay,
+    state.environment.simHour,
+    state.paused,
+    state.timeScale,
+  );
+  const cal = formatCalendarDate(clock.totalSimHours);
+  const targetProject = projectId
+    ? (state.constructionProjects ?? []).find((p) => p.id === projectId)
+    : (state.constructionProjects ?? []).find((p) => p.stage !== 'completed');
+
+  const spendRes = spendRoyalTreasury({
+    treasury,
+    purpose,
+    currencyAmount,
+    simDay: state.environment.simDay,
+    simYear: cal.year,
+    targetProject,
+    targetRegionName: state.settlement.name,
+  });
+  if (!spendRes.ok) {
+    return { nextState: state, ok: false, feedback: spendRes.feedback };
+  }
+
+  let nextProjects = state.constructionProjects ?? [];
+  let nextHomies = state.homies;
+  let nextHouseholds = state.households ?? [];
+  let nextSentiment = state.kingdomSentiment;
+
+  if (purpose === 'construction_support' && targetProject) {
+    nextProjects = nextProjects.map((p) =>
+      p.id === targetProject.id
+        ? {
+            ...p,
+            treasuryFundedCurrency: Math.round(((p.treasuryFundedCurrency ?? 0) + currencyAmount) * 100) / 100,
+            materials: p.materials.map((m) => ({
+              ...m,
+              delivered: Math.min(m.required, Math.round((m.delivered + Math.max(1, currencyAmount / 18)) * 10) / 10),
+            })),
+            historyLog: [
+              ...p.historyLog.slice(-14),
+              {
+                day: state.environment.simDay,
+                actorName: 'Royal Treasury',
+                event: `Funded ${currencyAmount} currency for materials and construction support.`,
+              },
+            ],
+          }
+        : p,
+    );
+  } else if (purpose === 'community_aid') {
+    const share = nextHouseholds.length > 0 ? Math.round((currencyAmount / nextHouseholds.length) * 100) / 100 : 0;
+    nextHouseholds = nextHouseholds.map((hh) => ({
+      ...hh,
+      sharedCurrency: Math.round((hh.sharedCurrency + share) * 100) / 100,
+    }));
+    nextHomies = state.homies.map((h) => ({
+      ...h,
+      needs: { ...h.needs, morale: clamp(h.needs.morale + 6, 0, 100) },
+      loyaltyToCrown: clamp((h.loyaltyToCrown ?? 78) + 5, 0, 100),
+    }));
+    if (nextSentiment) {
+      nextSentiment = {
+        ...nextSentiment,
+        loyaltyScore: clamp(nextSentiment.loyaltyScore + 6, 0, 100),
+        unrestScore: clamp(nextSentiment.unrestScore - 7, 0, 100),
+      };
+    }
+  } else {
+    // public_project: repair durability of completed buildings and boost living standards
+    nextProjects = nextProjects.map((p) =>
+      p.stage === 'completed'
+        ? { ...p, durability: Math.min(p.maxDurability, Math.round((p.durability + 18) * 10) / 10), lastMaintainedDay: state.environment.simDay }
+        : p,
+    );
+    if (nextSentiment) {
+      nextSentiment = {
+        ...nextSentiment,
+        loyaltyScore: clamp(nextSentiment.loyaltyScore + 4, 0, 100),
+        unrestScore: clamp(nextSentiment.unrestScore - 4, 0, 100),
+      };
+    }
+  }
+
+  const chronicle = appendChronicle(
+    state.chronicle,
+    state.environment.simDay,
+    state.environment.simHour,
+    state.environment.season,
+    'society',
+    `Royal Treasury Expenditure (${currencyAmount})`,
+    spendRes.feedback,
+    [state.royalDynasty?.kingdomName ?? 'Royal Treasury'],
+  );
+
+  return {
+    nextState: {
+      ...state,
+      royalTreasury: spendRes.treasury,
+      constructionProjects: nextProjects,
+      homies: nextHomies,
+      households: nextHouseholds,
+      kingdomSentiment: nextSentiment,
+      chronicle,
+    },
+    ok: true,
+    feedback: spendRes.feedback,
+  };
+}
+
+// ============================================================================
+// MASTER EVOLUTION — CAM / SOVEREIGN DIRECT CONTROL & AUTONOMOUS AI ACTIONS
+// ============================================================================
+
+export function toggleSovereignControlModeAction(
+  state: LivingUniverseState,
+  mode: 'autonomous' | 'direct',
+  targetHomieId?: string,
+): { nextState: LivingUniverseState; ok: boolean; feedback: string } {
+  const res = setPlayerSovereignControlMode(
+    state.playerControl,
+    state.homies,
+    mode,
+    state.environment.simDay,
+    targetHomieId,
+  );
+  if (!res.ok) {
+    return { nextState: state, ok: false, feedback: res.feedback };
+  }
+
+  const nextLog = [
+    {
+      id: `diag-ctrl-mode-${state.environment.simDay}-${Date.now()}`,
+      simDay: state.environment.simDay,
+      category: 'control' as const,
+      severity: 'info' as const,
+      entityId: res.nextControl.controlledHomieId ?? undefined,
+      message: res.feedback,
+    },
+    ...(state.diagnosticLog ?? []),
+  ].slice(0, 80);
+
+  return {
+    nextState: {
+      ...state,
+      playerControl: res.nextControl,
+      diagnosticLog: nextLog,
+    },
+    ok: true,
+    feedback: res.feedback,
+  };
+}
+
+export function issueDirectSovereignOrderAction(
+  state: LivingUniverseState,
+  kind: DirectOrderKind,
+  options?: {
+    targetCoords?: GeoCoordinates;
+    targetResource?: ResourceItemKey;
+    targetEntityId?: string;
+  },
+): { nextState: LivingUniverseState; ok: boolean; feedback: string } {
+  const res = issueDirectSovereignOrder({
+    control: state.playerControl,
+    homies: state.homies,
+    clans: state.clans ?? [],
+    stockpiles: state.physicalStockpiles ?? [],
+    wildlings: state.wildlings,
+    kind,
+    targetCoords: options?.targetCoords,
+    targetResource: options?.targetResource,
+    targetEntityId: options?.targetEntityId,
+    simDay: state.environment.simDay,
+    simHour: state.environment.simHour,
+  });
+
+  if (!res.ok) {
+    return { nextState: state, ok: false, feedback: res.feedback };
+  }
+
+  const nextLog = [
+    {
+      id: `diag-ctrl-order-${state.environment.simDay}-${Date.now()}`,
+      simDay: state.environment.simDay,
+      category: 'control' as const,
+      severity: 'info' as const,
+      entityId: res.nextControl.controlledHomieId ?? undefined,
+      message: res.feedback,
+    },
+    ...(state.diagnosticLog ?? []),
+  ].slice(0, 80);
+
+  return {
+    nextState: {
+      ...state,
+      playerControl: res.nextControl,
+      diagnosticLog: nextLog,
+    },
+    ok: true,
+    feedback: res.feedback,
+  };
+}
+
+
 
 

@@ -154,10 +154,13 @@ export function evaluateHomieUtilityDecision(params: {
   const traits = homie.genetics?.traits;
   const coldComfort = homie.coldComfortIndex ?? 85;
 
-  if (stage === 'infant') {
+  if (stage === 'newborn' || stage === 'infant') {
     return {
       chosenPriority: 'family_nurture',
-      reason: 'Infancy stage: prioritizing safe warmth, nourishment, and parental bonding.',
+      reason:
+        stage === 'newborn'
+          ? 'Newborn stage: resting warmly in family care with continuous parental bonding.'
+          : 'Infancy stage: prioritizing safe warmth, nourishment, and parental bonding.',
       targetSkillDomain: 'gathering',
       goalLabel: 'Grow safely under family care',
     };
@@ -403,7 +406,7 @@ export function stepHomieAutonomousIntelligence(params: {
 
     // Practice-driven learning (scaled by genetic learningAptitude + cultural practice bonus; NO instant mastery)
     const stage = h.lifeStage ?? 'adult';
-    if (stage !== 'infant' && h.skillDomains) {
+    if (stage !== 'newborn' && stage !== 'infant' && stage !== 'deceased' && h.skillDomains) {
       const aptitudeMult = 0.78 + ((h.genetics?.traits.learningAptitude ?? 70) / 100) * 0.48;
       const culturalBonus = (h.culturalTraditionIds?.length ?? 0) > 0 ? 1.08 : 1.0;
       const practiceXp = Math.max(1, Math.round(3.2 * stepHours * aptitudeMult * culturalBonus));
@@ -424,7 +427,12 @@ export function stepHomieAutonomousIntelligence(params: {
     // Cultural inheritance transmission: parents/elders/mentors teach children & newcomers in same region
     const regTraditions = traditions.filter((t) => t.regionId === (h.regionId ?? 'reg-origin-01'));
     for (const trad of regTraditions) {
-      if (!h.culturalTraditionIds?.includes(trad.id) && stage !== 'infant') {
+      if (
+        !h.culturalTraditionIds?.includes(trad.id) &&
+        stage !== 'newborn' &&
+        stage !== 'infant' &&
+        stage !== 'deceased'
+      ) {
         // Youth & newcomers adopt regional culture through observation/teaching (not automatically at birth)
         const mentorPresent = homies.some(
           (m) =>

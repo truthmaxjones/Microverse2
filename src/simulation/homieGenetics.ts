@@ -31,6 +31,16 @@ import {
   syncLegacySkillsFromDomains,
 } from './homieCivilization';
 import { SPECIES_GENETIC_SPECS } from './geneticsEngine';
+import {
+  DAYS_PER_YEAR,
+  HOURS_PER_DAY,
+  INITIAL_SIM_HOURS,
+  createBirthDateFromAge,
+  formatCalendarDate,
+} from './simulationClock';
+import type { WorldCalendarDate } from '../types/livingUniverse';
+
+export const MAX_HOMIE_AGE_YEARS = 120;
 
 const DEFAULT_BASE_SKILLS: Record<HomieSpecialty, number> = {
   naturalist: 30,
@@ -83,12 +93,39 @@ function lerpHex(hexA: string, hexB: string, t: number): string {
 // GENETIC LOCI, PHENOTYPE EXPRESSION & RECOMBINATION
 // ============================================================================
 
-export function getHomieLifeStage(ageYears: number): HomieLifeStage {
+export function getHomieLifeStage(ageYears: number, alive = true): HomieLifeStage {
+  if (!alive) return 'deceased';
+  if (ageYears < 0.5) return 'newborn';
   if (ageYears < 2.5) return 'infant';
-  if (ageYears < 11) return 'child';
-  if (ageYears < 17) return 'adolescent';
-  if (ageYears < 58) return 'adult';
+  if (ageYears < 12) return 'child';
+  if (ageYears < 18) return 'adolescent';
+  if (ageYears < 30) return 'young_adult';
+  if (ageYears < 52) return 'adult';
+  if (ageYears < 72) return 'mature_adult';
   return 'elder';
+}
+
+export function formatLifeStageLabel(stage: HomieLifeStage): string {
+  switch (stage) {
+    case 'newborn':
+      return 'Newborn';
+    case 'infant':
+      return 'Infant';
+    case 'child':
+      return 'Child';
+    case 'adolescent':
+      return 'Adolescent';
+    case 'young_adult':
+      return 'Young Adult';
+    case 'adult':
+      return 'Adult';
+    case 'mature_adult':
+      return 'Mature Adult';
+    case 'elder':
+      return 'Elder';
+    case 'deceased':
+      return 'Deceased';
+  }
 }
 
 function expressAllelePair(
@@ -248,22 +285,26 @@ export function deriveHomiePhenotype(
   const stage = getHomieLifeStage(ageYears);
 
   const stageHeightFactor =
-    stage === 'infant'
-      ? 0.56
-      : stage === 'child'
-        ? 0.72
-        : stage === 'adolescent'
-          ? 0.89
-          : stage === 'elder'
-            ? 0.96
-            : 1.0;
+    stage === 'newborn'
+      ? 0.46
+      : stage === 'infant'
+        ? 0.56
+        : stage === 'child'
+          ? 0.72
+          : stage === 'adolescent'
+            ? 0.89
+            : stage === 'elder'
+              ? 0.95
+              : 1.0;
 
   const sexHeightBias = sex === 'male' ? 1.02 : 0.98;
   const geneticHeight = 0.88 + (t.height / 100) * 0.24;
-  const heightScale = round1(clamp(geneticHeight * stageHeightFactor * sexHeightBias, 0.52, 1.16) * 10) / 10;
+  const heightScale = round1(clamp(geneticHeight * stageHeightFactor * sexHeightBias, 0.44, 1.16) * 10) / 10;
 
   const geneticBuild = 0.84 + (t.bodyProportions / 100) * 0.28 + (t.strength / 100) * 0.06;
-  const buildScale = round1(clamp(geneticBuild * (stage === 'infant' ? 0.85 : 1), 0.78, 1.2) * 10) / 10;
+  const buildScale = round1(
+    clamp(geneticBuild * (stage === 'newborn' || stage === 'infant' ? 0.84 : 1), 0.76, 1.2) * 10,
+  ) / 10;
 
   // Skin, hair, and eye coloration from genetic pigment scores
   const skinHex =
@@ -275,7 +316,12 @@ export function deriveHomiePhenotype(
     t.hairPigment < 35
       ? lerpHex('#d8b878', '#8d5530', t.hairPigment / 35)
       : lerpHex('#8d5530', '#1f1a18', (t.hairPigment - 35) / 65);
-  const hairHex = stage === 'elder' ? lerpHex(baseHairHex, '#cbd5e1', 0.62) : baseHairHex;
+  const hairHex =
+    stage === 'elder'
+      ? lerpHex(baseHairHex, '#cbd5e1', 0.68)
+      : stage === 'mature_adult'
+        ? lerpHex(baseHairHex, '#94a3b8', 0.28)
+        : baseHairHex;
 
   const eyeAllele = genome.alleles.find((a) => a.locus === 'EY');
   const recessiveLightEye = eyeAllele && eyeAllele.alleleA === 'g' && eyeAllele.alleleB === 'g';
@@ -293,43 +339,56 @@ export function deriveHomiePhenotype(
   const coldAdapted = coldAdaptationRating >= 70;
   const coldEnergyRetentionBonus = round1(clamp((coldAdaptationRating - 35) / 170, 0, 0.38));
 
-  // Age + nutrition modifiers on effective capabilities (no single trait dominates all jobs)
+  // Age + nutrition modifiers on effective capabilities across all 9 life stages
   const nutritionMult = 0.78 + clamp(nutritionPct, 20, 100) * 0.0024;
   const physicalAgeMult =
-    stage === 'infant'
-      ? 0.25
-      : stage === 'child'
-        ? 0.52
-        : stage === 'adolescent'
-          ? 0.84
-          : stage === 'elder'
-            ? 0.76
-            : 1.0;
+    stage === 'newborn'
+      ? 0.14
+      : stage === 'infant'
+        ? 0.25
+        : stage === 'child'
+          ? 0.52
+          : stage === 'adolescent'
+            ? 0.84
+            : stage === 'young_adult'
+              ? 1.02
+              : stage === 'adult'
+                ? 1.0
+                : stage === 'mature_adult'
+                  ? 0.9
+                  : 0.72;
   const cognitiveAgeMult =
-    stage === 'infant'
-      ? 0.3
-      : stage === 'child'
-        ? 0.65
-        : stage === 'adolescent'
-          ? 0.9
-          : stage === 'elder'
-            ? 1.04
-            : 1.0;
+    stage === 'newborn'
+      ? 0.18
+      : stage === 'infant'
+        ? 0.3
+        : stage === 'child'
+          ? 0.65
+          : stage === 'adolescent'
+            ? 0.9
+            : stage === 'young_adult'
+              ? 0.98
+              : stage === 'adult'
+                ? 1.02
+                : stage === 'mature_adult'
+                  ? 1.06
+                  : 1.04;
 
+  // Realistic expected lifespan capped strictly below the 120-year version maximum
   const expectedLifespanYears = Math.round(
     clamp(
-      t.lifespanPotential * (isHybrid ? 0.92 : 1.0) +
-        (t.baselineHealth - 55) * 0.14 +
-        (t.diseaseResistance - 55) * 0.1,
-      54,
-      102,
+      (t.lifespanPotential * 1.12) * (isHybrid ? 0.92 : 1.0) +
+        (t.baselineHealth - 55) * 0.18 +
+        (t.diseaseResistance - 55) * 0.14,
+      58,
+      118,
     ),
   );
 
   const fertilityWindowActive =
-    stage === 'adult' &&
+    (stage === 'young_adult' || stage === 'adult' || (sex === 'male' && stage === 'mature_adult')) &&
     ageYears >= 18 &&
-    (sex === 'female' ? ageYears <= 46 : ageYears <= 62) &&
+    (sex === 'female' ? ageYears <= 48 : ageYears <= 68) &&
     t.fertility >= (isHybrid ? 22 : 15);
 
   return {
@@ -1544,6 +1603,8 @@ export function createTenFoundersAndGenealogy(
       assignedBy: 'autonomous',
     };
 
+    const founderBirthDate = createBirthDateFromAge(INITIAL_SIM_HOURS, tpl.ageYears);
+    homie.birthDate = founderBirthDate;
     homies.push(homie);
 
     individuals[tpl.id] = {
@@ -1553,8 +1614,11 @@ export function createTenFoundersAndGenealogy(
       founderRole: tpl.founderRole,
       bloodlineId: tpl.bloodlineId,
       generation: 1,
-      birthDay: 1 - Math.round(tpl.ageYears * 16),
+      birthDay: founderBirthDate.simDay,
+      birthDate: founderBirthDate,
       deathDay: null,
+      deathDate: null,
+      ageAtDeathYears: null,
       causeOfDeath: null,
       alive: true,
       parentIds: [],
@@ -1946,14 +2010,18 @@ export function stepHomiePopulationAndGenetics(params: {
   seed: string;
   housingCapacity: number;
   foodReserve: number;
-  /** Optional biological aging years per sim-day (defaults to 0.06 years/day = ~16.6 days/year) */
+  /** Optional biological aging years per sim-day (defaults to exact calendar 1 / DAYS_PER_YEAR) */
   yearsPerSimDay?: number;
+  /** Optional total sim hours from the authoritative universal clock for exact birth/death dates */
+  totalSimHours?: number;
 }): {
   homies: HomieIndividual[];
   regionalCommunities: RegionalCommunityRecord[];
   genealogyArchive: GenealogyArchive;
   hybridCompatibilityMatrix: HomieWildlingCompatibilityRecord[];
   chronicleAdditions: ChronicleEvent[];
+  newlyBornIds: string[];
+  newlyDeceased: Array<{ homie: HomieIndividual; cause: string; deathDate: WorldCalendarDate }>;
 } {
   const {
     regionalCommunities,
@@ -1965,9 +2033,12 @@ export function stepHomiePopulationAndGenetics(params: {
     seed,
     housingCapacity,
     foodReserve,
-    yearsPerSimDay = 0.06,
+    yearsPerSimDay = 1 / DAYS_PER_YEAR,
   } = params;
 
+  const currentTotalHours =
+    params.totalSimHours ?? (Math.max(1, simDay) - 1) * HOURS_PER_DAY + Math.max(0, simHour);
+  const currentCalDate = formatCalendarDate(currentTotalHours);
   const rng = createSeededRng(`${seed}:pop-step:${simDay}:${Math.floor(simHour * 10)}`);
   const ageDeltaYears = (stepHours / 24) * yearsPerSimDay;
 
@@ -1989,17 +2060,23 @@ export function stepHomiePopulationAndGenetics(params: {
     lifeHistory: [...(h.lifeHistory ?? [])],
     shortTermMemories: [...(h.shortTermMemories ?? [])],
     longTermMemories: [...(h.longTermMemories ?? [])],
+    birthDate: h.birthDate ?? createBirthDateFromAge(currentTotalHours, h.ageYears),
   }));
 
   const newborns: HomieIndividual[] = [];
+  const newlyBornIds: string[] = [];
   const deceasedIds = new Set<string>();
+  const newlyDeceased: Array<{ homie: HomieIndividual; cause: string; deathDate: WorldCalendarDate }> = [];
 
   for (const h of workingHomies) {
     const region = regionMap.get(h.regionId ?? 'reg-origin-01') ?? regionalCommunities[0];
     const localTempC = (region?.temperatureC ?? 17) + seasonTempOffsetC;
     const prevStage = h.lifeStage ?? getHomieLifeStage(h.ageYears);
-    h.ageYears = Math.round((h.ageYears + ageDeltaYears) * 1000) / 1000;
-    const nextStage = getHomieLifeStage(h.ageYears);
+    h.ageYears = Math.min(
+      MAX_HOMIE_AGE_YEARS,
+      Math.round((h.ageYears + ageDeltaYears) * 1000) / 1000,
+    );
+    const nextStage = getHomieLifeStage(h.ageYears, true);
     h.lifeStage = nextStage;
 
     const genome = h.genetics ?? createFallbackHomieGenome(h.id, seed, false);
@@ -2014,13 +2091,13 @@ export function stepHomiePopulationAndGenetics(params: {
     );
 
     if (prevStage !== nextStage) {
-      const milestone = `Entered ${nextStage} life stage at age ${Math.floor(h.ageYears)}.`;
+      const milestone = `Entered ${formatLifeStageLabel(nextStage)} stage at age ${Math.floor(h.ageYears)} (${currentCalDate.formatted}).`;
       h.lifeHistory = [...(h.lifeHistory ?? []).slice(-18), { day: simDay, event: milestone }];
       const rec = archive.individuals[h.id];
       if (rec) {
         archive.individuals[h.id] = {
           ...rec,
-          notableEvents: [...rec.notableEvents.slice(-14), `Day ${simDay}: ${milestone}`],
+          notableEvents: [...rec.notableEvents.slice(-14), `Year ${currentCalDate.year}: ${milestone}`],
         };
       }
     }
@@ -2066,9 +2143,13 @@ export function stepHomiePopulationAndGenetics(params: {
         const nextIdx = Object.keys(archive.individuals).length + newborns.length + 1;
         const childId = `HOM-${String(nextIdx).padStart(2, '0')}`;
         const childGen = Math.max(h.familyFoundation?.generation ?? 1, partner?.familyFoundation?.generation ?? 1) + 1;
-        const bloodlineId = h.bloodlineId ?? partner?.bloodlineId ?? 'BL-ORIGIN-01';
+        const isRoyalBirth =
+          Boolean(h.royalTitle || partner?.royalTitle || h.bloodlineId === 'BL-ROYAL-01' || partner?.bloodlineId === 'BL-ROYAL-01');
+        const bloodlineId = isRoyalBirth
+          ? 'BL-ROYAL-01'
+          : (h.bloodlineId ?? partner?.bloodlineId ?? 'BL-ORIGIN-01');
         const regionId = h.regionId ?? 'reg-origin-01';
-        const childPhenotype = deriveHomiePhenotype(childGenome, 0.1, childSex, localTempC, 88, false);
+        const childPhenotype = deriveHomiePhenotype(childGenome, 0.0, childSex, localTempC, 88, false);
 
         // Choose child's latent aptitude specialty from inherited cognitive/physical profile
         const ct = childGenome.traits;
@@ -2100,7 +2181,11 @@ export function stepHomiePopulationAndGenetics(params: {
           sex: childSex,
           name: childName,
           specialty,
-          ageYears: 0.1,
+          ageYears: 0.0,
+          birthDate: currentCalDate,
+          royalTitle: isRoyalBirth ? 'Royal Scion' : null,
+          householdId: h.householdId ?? partner?.householdId,
+          loyaltyToCrown: isRoyalBirth ? 95 : 74,
           tunicColorHex: h.tunicColorHex,
           accentColorHex: partner?.accentColorHex ?? h.accentColorHex,
           coords: { ...h.coords },
@@ -2153,7 +2238,7 @@ export function stepHomiePopulationAndGenetics(params: {
           founderRole: 'descendant',
           bloodlineId,
           regionId,
-          lifeStage: 'infant',
+          lifeStage: 'newborn',
           genetics: childGenome,
           phenotype: childPhenotype,
           gestation: null,
@@ -2219,21 +2304,22 @@ export function stepHomiePopulationAndGenetics(params: {
         };
 
         newborns.push(baby);
+        newlyBornIds.push(childId);
         h.childIds = [...(h.childIds ?? []), childId];
         h.gestation = null;
         h.lifeHistory = [
           ...(h.lifeHistory ?? []).slice(-18),
-          { day: simDay, event: `Gave birth to ${childName} (${childId}, Gen ${childGen}).` },
+          { day: simDay, event: `Gave birth to ${childName} (${childId}, Gen ${childGen}, ${currentCalDate.formatted}).` },
         ];
         if (partner) {
           partner.childIds = [...(partner.childIds ?? []), childId];
           partner.lifeHistory = [
             ...(partner.lifeHistory ?? []).slice(-18),
-            { day: simDay, event: `Welcomed child ${childName} (${childId}, Gen ${childGen}).` },
+            { day: simDay, event: `Welcomed child ${childName} (${childId}, Gen ${childGen}, ${currentCalDate.formatted}).` },
           ];
         }
 
-        // Update permanent Genealogy Archive
+        // Update permanent Genealogy Archive with full birth calendar metadata & royal status
         archive.individuals[childId] = {
           id: childId,
           name: childName,
@@ -2242,7 +2328,10 @@ export function stepHomiePopulationAndGenetics(params: {
           bloodlineId,
           generation: childGen,
           birthDay: simDay,
+          birthDate: currentCalDate,
           deathDay: null,
+          deathDate: null,
+          ageAtDeathYears: null,
           causeOfDeath: null,
           alive: true,
           parentIds,
@@ -2254,10 +2343,12 @@ export function stepHomiePopulationAndGenetics(params: {
           hybridSpeciesId: null,
           hybridLimitations: [],
           coldAdapted: childPhenotype.coldAdapted,
+          isRoyalLine: isRoyalBirth,
+          royalTitle: isRoyalBirth ? 'Royal Scion' : null,
           mutationNotes: [...childGenome.mutationNotes],
           migrations: [],
           notableEvents: [
-            `Day ${simDay}: Born to ${h.name}${partner ? ` & ${partner.name}` : ''} at ${region?.regionLabel ?? 'Verdant Haven'}.`,
+            `Year ${currentCalDate.year} (${currentCalDate.season} ${currentCalDate.dayOfSeason}): Born to ${h.name}${partner ? ` & ${partner.name}` : ''} at ${region?.regionLabel ?? 'Verdant Haven'}.`,
           ],
         };
         for (const pid of parentIds) {
@@ -2331,13 +2422,17 @@ export function stepHomiePopulationAndGenetics(params: {
     }
 
     // Autonomous partnering for unpartnered adults within same region (avoids siblings/parents)
-    if (!h.partnerId && h.lifeStage === 'adult' && h.ageYears >= 19) {
+    const isPartnerableStage =
+      h.lifeStage === 'young_adult' || h.lifeStage === 'adult' || h.lifeStage === 'mature_adult';
+    if (!h.partnerId && isPartnerableStage && h.ageYears >= 19) {
       const candidate = workingHomies.find(
         (other) =>
           other.id !== h.id &&
           !other.partnerId &&
           other.sex !== h.sex &&
-          other.lifeStage === 'adult' &&
+          (other.lifeStage === 'young_adult' ||
+            other.lifeStage === 'adult' ||
+            other.lifeStage === 'mature_adult') &&
           other.ageYears >= 19 &&
           other.regionId === h.regionId &&
           !h.parentIds?.includes(other.id) &&
@@ -2358,23 +2453,66 @@ export function stepHomiePopulationAndGenetics(params: {
       }
     }
 
-    // Natural elder mortality (never deletes archive record; preserves minimum viable population of 2)
+    // Operation 15 — Realistic Multi-Factor Mortality with HARD 120-Year Maximum Lifespan
     const livingRemaining = workingHomies.length - deceasedIds.size + newborns.length;
-    if (
-      livingRemaining > 2 &&
-      h.ageYears >= h.phenotype.expectedLifespanYears &&
-      rng() < (0.04 + (h.ageYears - h.phenotype.expectedLifespanYears) * 0.03) * (stepHours / 24)
-    ) {
+    const dayFrac = stepHours / 24;
+    let mortalityCause: string | null = null;
+
+    if (h.ageYears >= MAX_HOMIE_AGE_YEARS) {
+      // Absolute biological ceiling: no Homie ever exceeds 120 years
+      h.ageYears = MAX_HOMIE_AGE_YEARS;
+      mortalityCause = `Natural passing at maximum lifespan (age ${MAX_HOMIE_AGE_YEARS})`;
+    } else if (livingRemaining > 2) {
+      if (h.needs.nutrition < 18 && h.needs.health < 25 && rng() < 0.09 * dayFrac) {
+        mortalityCause = `Severe malnutrition and exhaustion at age ${Math.floor(h.ageYears)}`;
+      } else if (
+        (h.healthStatus === 'ill' || h.healthStatus === 'injured') &&
+        h.needs.health < 28 &&
+        rng() < 0.08 * dayFrac
+      ) {
+        mortalityCause = `${h.ailmentLabel ?? 'Untreated illness'} complications at age ${Math.floor(h.ageYears)}`;
+      } else if (
+        (h.coldComfortIndex ?? 70) < 22 &&
+        localTempC < -4 &&
+        h.needs.health < 40 &&
+        rng() < 0.06 * dayFrac
+      ) {
+        mortalityCause = `Severe cold exposure at age ${Math.floor(h.ageYears)}`;
+      } else if (h.ageYears >= h.phenotype.expectedLifespanYears) {
+        const overYears = h.ageYears - h.phenotype.expectedLifespanYears;
+        const healthBuffer = clamp((h.needs.health - 55) * 0.0008, -0.02, 0.025);
+        const hazard = clamp((0.038 + overYears * 0.026 - healthBuffer) * dayFrac, 0.005, 0.95);
+        if (rng() < hazard) {
+          mortalityCause = `Natural age-related passing at age ${Math.floor(h.ageYears)}`;
+        }
+      } else if (h.ageYears >= 64 && h.needs.health < 48) {
+        const frailHazard = clamp(0.015 * ((h.ageYears - 60) / 30) * dayFrac, 0, 0.12);
+        if (rng() < frailHazard) {
+          mortalityCause = `Declining elder health at age ${Math.floor(h.ageYears)}`;
+        }
+      }
+    }
+
+    if (mortalityCause) {
       deceasedIds.add(h.id);
-      const cause = `Natural passing at age ${Math.floor(h.ageYears)}`;
+      h.lifeStage = 'deceased';
+      newlyDeceased.push({ homie: h, cause: mortalityCause, deathDate: currentCalDate });
       const rec = archive.individuals[h.id];
       if (rec) {
         archive.individuals[h.id] = {
           ...rec,
           alive: false,
           deathDay: simDay,
-          causeOfDeath: cause,
-          notableEvents: [...rec.notableEvents.slice(-14), `Day ${simDay}: ${cause}.`],
+          deathDate: currentCalDate,
+          ageAtDeathYears: Math.round(h.ageYears * 10) / 10,
+          causeOfDeath: mortalityCause,
+          lifetimeEarnings: h.economicProfile?.incomeTotal ?? rec.lifetimeEarnings ?? 0,
+          lifetimeTaxesPaid: h.economicProfile?.taxesPaidTotal ?? rec.lifetimeTaxesPaid ?? 0,
+          finalNetWorth: h.economicProfile?.netWorth ?? rec.finalNetWorth ?? 0,
+          notableEvents: [
+            ...rec.notableEvents.slice(-14),
+            `Year ${currentCalDate.year} (${currentCalDate.season} ${currentCalDate.dayOfSeason}): ${mortalityCause}.`,
+          ],
         };
       }
       archive.bloodlines = archive.bloodlines.map((b) =>
@@ -2385,10 +2523,10 @@ export function stepHomiePopulationAndGenetics(params: {
         id: `chr-death-${h.id}-${simDay}`,
         day: simDay,
         hour: Math.floor(simHour),
-        season: 'Autumn',
+        season: currentCalDate.season,
         category: 'life',
-        title: `Remembering ${h.name}`,
-        detail: `${h.name} passed peacefully at age ${Math.floor(h.ageYears)}. Their lineage remains permanently preserved in the World Genealogy Archive.`,
+        title: `Remembering ${h.royalTitle ? `${h.royalTitle} ` : ''}${h.name}`,
+        detail: `${h.name} died (${mortalityCause}) on ${currentCalDate.formatted}. Their complete genealogy, family ties, and economic history remain permanently preserved.`,
         actors: [h.name],
       });
     }
@@ -2446,5 +2584,7 @@ export function stepHomiePopulationAndGenetics(params: {
     genealogyArchive: archive,
     hybridCompatibilityMatrix: matrix,
     chronicleAdditions,
+    newlyBornIds,
+    newlyDeceased,
   };
 }

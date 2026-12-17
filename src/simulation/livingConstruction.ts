@@ -562,9 +562,13 @@ export function stepLivingConstruction(params: {
       const targetRegion =
         regionalCommunities.find((r) => !projects.some((p) => p.regionId === r.id && p.stage !== 'completed')) ??
         regionalCommunities[0];
-      const proposer = homies.find(
-        (h) => (h.regionId ?? 'reg-origin-01') === targetRegion?.id && (h.lifeStage ?? 'adult') === 'adult',
-      );
+      const proposer = homies.find((h) => {
+        const st = h.lifeStage ?? 'adult';
+        return (
+          (h.regionId ?? 'reg-origin-01') === targetRegion?.id &&
+          (st === 'young_adult' || st === 'adult' || st === 'mature_adult')
+        );
+      });
       if (targetRegion && proposer) {
         const created = proposeConstructionProject({
           kind: neededKind,
@@ -595,13 +599,15 @@ export function stepLivingConstruction(params: {
         ),
       );
       if (project.durability < 75 && weather !== 'storm') {
-        const maintainer = homies.find(
-          (h) =>
+        const maintainer = homies.find((h) => {
+          const st = h.lifeStage ?? 'adult';
+          return (
             (h.regionId ?? 'reg-origin-01') === project.regionId &&
-            (h.lifeStage ?? 'adult') === 'adult' &&
+            (st === 'young_adult' || st === 'adult' || st === 'mature_adult') &&
             h.needs.energy > 45 &&
-            h.healthStatus !== 'injured',
-        );
+            h.healthStatus !== 'injured'
+          );
+        });
         if (maintainer) {
           project.durability = round1(clamp(project.durability + 4.5 * stepHours, 0, project.maxDurability));
           project.lastMaintainedDay = simDay;
@@ -613,7 +619,7 @@ export function stepLivingConstruction(params: {
     // Clear unavailable / injured / exhausted workers
     const healthyRegionalWorkers = homies.filter((h) => {
       const stage = h.lifeStage ?? 'adult';
-      if (stage === 'infant' || stage === 'child') return false;
+      if (stage === 'newborn' || stage === 'infant' || stage === 'child' || stage === 'deceased') return false;
       if (h.healthStatus === 'injured' || h.healthStatus === 'ill') return false;
       if (h.needs.energy < 24 || h.needs.health < 45) return false;
       if (busyHomieIds.has(h.id)) return false;
@@ -645,8 +651,10 @@ export function stepLivingConstruction(params: {
       const homie = homies.find((h) => h.id === assignment.homieId);
       if (
         homie &&
+        (homie.lifeStage ?? 'adult') !== 'newborn' &&
         (homie.lifeStage ?? 'adult') !== 'infant' &&
         (homie.lifeStage ?? 'adult') !== 'child' &&
+        (homie.lifeStage ?? 'adult') !== 'deceased' &&
         homie.healthStatus !== 'injured' &&
         homie.healthStatus !== 'ill' &&
         homie.needs.energy >= 24 &&

@@ -7,6 +7,7 @@ import {
   CloudRain,
   Coins,
   Compass,
+  Crown,
   Dna,
   Droplets,
   Eye,
@@ -36,19 +37,27 @@ import type {
   CivilizationControlMode,
   CommodityId,
   ConstructionBuildingKind,
+  DirectOrderKind,
   FunctionalSpeciesId,
   GuidancePriority,
   HabitatInterventionKind,
   HomieSkillDomain,
   HomieTaskKind,
   LivingUniverseState,
+  ResourceItemKey,
+  SimulationSpeed,
+  TaxCategoryId,
 } from '../types/livingUniverse';
 import { formatCoordinates } from '../procedural/planetGenerator';
 import { ALL_FUNCTIONAL_SPECIES } from '../simulation/ecosystemWeb';
 import { assessBreedingCompatibility } from '../simulation/geneticsEngine';
 import { FUTURE_BIOLOGICAL_FAMILY_CONTRACTS } from '../future/lifeArchitecture';
-import { GenealogyPanel } from './GenealogyPanel';
+import { SIMULATION_SPEEDS, formatCalendarDate } from '../simulation/simulationClock';
+import { formatLifeStageLabel } from '../simulation/homieGenetics';
+import { RESOURCE_LABELS } from '../simulation/homieEconomy';
+import { FamilyTreePanel } from './FamilyTreePanel';
 import { ConstructionPanel } from './ConstructionPanel';
+import { KingdomPanel } from './KingdomPanel';
 
 export type LivingWorldTab =
   | 'ecosystem'
@@ -56,6 +65,7 @@ export type LivingWorldTab =
   | 'genetics'
   | 'overview'
   | 'homies'
+  | 'kingdom'
   | 'genealogy'
   | 'construction'
   | 'knowledge'
@@ -72,7 +82,7 @@ interface LivingWorldDrawerProps {
   actionFeedback: string | null;
   onClose: () => void;
   onTogglePause: () => void;
-  onSetTimeScale: (scale: 1 | 3) => void;
+  onSetTimeScale: (scale: SimulationSpeed) => void;
   onFocusCoordinates: (coords: GeoCoordinates, label: string, distance?: number) => void;
   onFollowWildling: (wildlingId: string) => void;
   onWildlingAction: (wildlingId: string, action: 'observe' | 'feed' | 'shelter') => void;
@@ -86,6 +96,19 @@ interface LivingWorldDrawerProps {
   onConveneCouncil: () => void;
   onProposeConstruction?: (kind: ConstructionBuildingKind, regionId: string) => void;
   onStudySpeciesCompatibility?: (speciesId: FunctionalSpeciesId) => void;
+  onSetGlobalTaxRate?: (ratePct: number) => void;
+  onSetCategoryTaxOverride?: (category: TaxCategoryId, ratePct: number | null) => void;
+  onToggleRoyalLaw?: (lawId: string) => void;
+  onSpendRoyalTreasury?: (
+    purpose: 'construction_support' | 'community_aid' | 'public_project',
+    amount: number,
+    projectId?: string,
+  ) => void;
+  onToggleSovereignControl?: (mode: 'autonomous' | 'direct') => void;
+  onIssueSovereignOrder?: (
+    kind: DirectOrderKind,
+    options?: { targetCoords?: GeoCoordinates; targetResource?: ResourceItemKey },
+  ) => void;
 }
 
 function MeterBar({
@@ -97,7 +120,8 @@ function MeterBar({
   value: number;
   barColor: string;
 }) {
-  const clamped = Math.max(0, Math.min(100, Math.round(value)));
+  const safeValue = Number.isFinite(value) ? value : 0;
+  const clamped = Math.max(0, Math.min(100, Math.round(safeValue)));
   return (
     <div>
       <div className="flex items-center justify-between text-[11px] text-slate-300">
@@ -227,6 +251,12 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
   onConveneCouncil,
   onProposeConstruction,
   onStudySpeciesCompatibility,
+  onSetGlobalTaxRate,
+  onSetCategoryTaxOverride,
+  onToggleRoyalLaw,
+  onSpendRoyalTreasury,
+  onToggleSovereignControl,
+  onIssueSovereignOrder,
 }) => {
   const [activeTab, setActiveTab] = useState<LivingWorldTab>(initialTab);
   const [speciesFilter, setSpeciesFilter] = useState<'all' | FunctionalSpeciesId>('all');
@@ -315,7 +345,8 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
     { id: 'genetics', label: 'Genetics', icon: <Dna className="w-3.5 h-3.5" /> },
     { id: 'overview', label: 'World', icon: <CloudRain className="w-3.5 h-3.5" /> },
     { id: 'homies', label: `Homies (${state.homies.length})`, icon: <Users className="w-3.5 h-3.5" /> },
-    { id: 'genealogy', label: `Lineages (${state.genealogyArchive?.bloodlines.length ?? 0})`, icon: <BookOpen className="w-3.5 h-3.5" /> },
+    { id: 'kingdom', label: 'Kingdom', icon: <Crown className="w-3.5 h-3.5 text-amber-300" /> },
+    { id: 'genealogy', label: `Family Tree (${state.clans?.length ?? 6})`, icon: <BookOpen className="w-3.5 h-3.5 text-emerald-300" /> },
     { id: 'construction', label: `Build (${state.constructionProjects?.length ?? 0})`, icon: <Hammer className="w-3.5 h-3.5" /> },
     { id: 'knowledge', label: `Science (${state.inventions.length})`, icon: <FlaskConical className="w-3.5 h-3.5" /> },
     { id: 'economy', label: 'Economy', icon: <Coins className="w-3.5 h-3.5" /> },
@@ -331,6 +362,14 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
           ? 'text-amber-300'
           : 'text-rose-300';
 
+  const clockCal = formatCalendarDate(
+    state.simulationClock?.totalSimHours ??
+      (Math.max(1, state.environment.simDay) - 1) * 24 + state.environment.simHour,
+  );
+  const currentActiveSpeed = state.paused
+    ? 0
+    : (state.simulationClock?.speed ?? state.timeScale);
+
   return (
     <div
       role="dialog"
@@ -343,52 +382,54 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-800 bg-[#0b172b]">
           <div className="min-w-0">
             <h2 className="font-display text-base sm:text-lg font-semibold text-white leading-tight">
-              Living World Observatory · Genesis
+              Living World Observatory · {state.royalDynasty?.kingdomName ?? 'Genesis'}
             </h2>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-300 font-mono-data">
-              <span className="text-emerald-300">
-                Year {state.environment.year} · {state.environment.season} · Day {state.environment.simDay}
-              </span>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-300 font-mono-data tabular-nums">
+              <span className="text-emerald-300">{clockCal.formatted}</span>
               <span aria-hidden="true">·</span>
               <span className={stabilityTextColor}>
                 Ecosystem {state.foodWeb.stabilityLabel} ({state.foodWeb.ecosystemHealthScore}/100)
               </span>
               <span aria-hidden="true">·</span>
               <span className="text-sky-300">
-                {ALL_FUNCTIONAL_SPECIES.length} Live Species · 6 Families · {state.wildlings.length} Active Wildlings
+                {state.homies.length} Homies · {state.wildlings.length} Wildlings
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={onTogglePause}
               aria-label={state.paused ? 'Resume Simulation' : 'Pause Simulation'}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-200 bg-[#12223a] border border-slate-700 hover:border-sky-400/60 min-h-[34px] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-slate-200 bg-[#12223a] border border-slate-700 hover:border-sky-400/60 min-h-[30px] cursor-pointer"
             >
-              {state.paused ? <Play className="w-3.5 h-3.5 text-emerald-300" /> : <Pause className="w-3.5 h-3.5 text-amber-300" />}
-              <span>{state.paused ? 'Paused' : 'Live'}</span>
+              {state.paused ? <Play className="w-3 h-3 text-emerald-300" /> : <Pause className="w-3 h-3 text-amber-300" />}
+              <span>{state.paused ? 'Resume' : 'Pause'}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => onSetTimeScale(state.timeScale === 1 ? 3 : 1)}
-              aria-label="Toggle Simulation Speed"
-              className={`px-2.5 py-1.5 rounded-md text-xs font-mono-data border min-h-[34px] cursor-pointer ${
-                state.timeScale === 3
-                  ? 'bg-[#1c334a] border-sky-400 text-sky-200'
-                  : 'bg-[#12223a] border-slate-700 text-slate-300'
-              }`}
-            >
-              {state.timeScale}x Speed
-            </button>
+            <div className="flex items-center gap-0.5">
+              {SIMULATION_SPEEDS.filter((s) => s > 0).map((spd) => (
+                <button
+                  key={spd}
+                  type="button"
+                  onClick={() => onSetTimeScale(spd)}
+                  className={`px-1.5 py-1 rounded text-[10px] font-mono-data tabular-nums border min-h-[30px] cursor-pointer ${
+                    currentActiveSpeed === spd
+                      ? 'bg-sky-300 text-slate-950 border-sky-200 font-bold'
+                      : 'bg-[#12223a] border-slate-700 text-slate-300 hover:border-sky-400/60'
+                  }`}
+                >
+                  {spd}×
+                </button>
+              ))}
+            </div>
 
             <button
               type="button"
               onClick={onClose}
               aria-label="Close Living World Observatory"
-              className="inline-flex items-center justify-center w-9 h-9 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -466,6 +507,7 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                   {ALL_FUNCTIONAL_SPECIES.map((spId) => {
                     const pop = state.foodWeb.speciesPopulations[spId];
+                    if (!pop) return null;
                     const meta = SPECIES_LABELS[spId];
                     const trendColor =
                       pop.trend === 'growing'
@@ -1321,6 +1363,7 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                   {ALL_FUNCTIONAL_SPECIES.map((spId) => {
                     const pop = state.foodWeb.speciesPopulations[spId];
+                    if (!pop) return null;
                     const diversity = pop.geneticDiversityIndex ?? 64;
                     return (
                       <div
@@ -1688,10 +1731,15 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
                             Genetics, Lineage &amp; Cultural Profile
                           </span>
                           <div className="flex flex-wrap gap-1.5 text-[10px]">
-                            <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">
-                              {selectedHomie.sex === 'female' ? '♀ Female' : '♂ Male'} · {selectedHomie.lifeStage ?? 'adult'} · Gen{' '}
+                            <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-mono-data tabular-nums">
+                              {selectedHomie.sex === 'female' ? '♀ Female' : '♂ Male'} · Age {selectedHomie.ageYears.toFixed(1)}y / 120y · {formatLifeStageLabel(selectedHomie.lifeStage ?? 'adult')} · Gen{' '}
                               {selectedHomie.familyFoundation?.generation ?? 1}
                             </span>
+                            {selectedHomie.royalTitle && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/45">
+                                {selectedHomie.royalTitle}
+                              </span>
+                            )}
                             {selectedHomie.phenotype.coldAdapted && (
                               <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 border border-sky-400/35">
                                 Cold-Adapted ({selectedHomie.phenotype.coldAdaptationRating})
@@ -1719,15 +1767,15 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
                             </span>
                           </div>
                           <div className="rounded bg-slate-900/70 px-2 py-1">
-                            <span className="text-slate-400">Cold Comfort:</span>{' '}
+                            <span className="text-slate-400">Birth Date:</span>{' '}
                             <span className="text-sky-200 font-mono-data">
-                              {selectedHomie.coldComfortIndex ?? 85}%
+                              {selectedHomie.birthDate?.formatted ?? `Est. -${Math.round(selectedHomie.ageYears)}y`}
                             </span>
                           </div>
                           <div className="rounded bg-slate-900/70 px-2 py-1">
-                            <span className="text-slate-400">Bloodline:</span>{' '}
+                            <span className="text-slate-400">Crown Loyalty:</span>{' '}
                             <span className="text-emerald-200 font-mono-data">
-                              {selectedHomie.bloodlineId ?? 'BL-ORIGIN-01'}
+                              {Math.round(selectedHomie.loyaltyToCrown ?? 80)}%
                             </span>
                           </div>
                         </div>
@@ -1774,6 +1822,82 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
                         </div>
                       </div>
                     )}
+
+                    {/* Operation 12: Individual Homie Wealth, Inventory, Assets & Household Ownership */}
+                    {selectedHomie.economicProfile && (() => {
+                      const prof = selectedHomie.economicProfile;
+                      const hh = state.households?.find((item) => item.id === selectedHomie.householdId);
+                      return (
+                        <div className="rounded-lg bg-[#091324] border border-amber-400/25 p-2.5 space-y-2 text-[11px]">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-amber-200 flex items-center gap-1.5">
+                              <Coins className="w-3.5 h-3.5" /> Personal Wealth, Inventory &amp; Assets
+                            </span>
+                            <span className="font-mono-data text-[11px] text-emerald-300 tabular-nums">
+                              Net Worth: {Math.round(prof.netWorth)} · {prof.occupation}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px] font-mono-data tabular-nums">
+                            <div className="rounded bg-slate-900/70 px-2 py-1">
+                              <span className="text-slate-400">Currency / Savings:</span>{' '}
+                              <span className="text-white">{prof.currency.toFixed(1)} / {prof.savings.toFixed(1)}</span>
+                            </div>
+                            <div className="rounded bg-slate-900/70 px-2 py-1">
+                              <span className="text-slate-400">Income / Exp:</span>{' '}
+                              <span className="text-emerald-300">{Math.round(prof.incomeTotal)}</span> /{' '}
+                              <span className="text-slate-300">{Math.round(prof.expensesTotal)}</span>
+                            </div>
+                            <div className="rounded bg-slate-900/70 px-2 py-1">
+                              <span className="text-slate-400">Taxes Paid / Debt:</span>{' '}
+                              <span className="text-amber-300">{prof.taxesPaidTotal.toFixed(1)}</span> /{' '}
+                              <span className="text-rose-300">{prof.debts.toFixed(1)}</span>
+                            </div>
+                            <div className="rounded bg-slate-900/70 px-2 py-1">
+                              <span className="text-slate-400">Inherited:</span>{' '}
+                              <span className="text-sky-300">{prof.inheritedWealthTotal.toFixed(1)}</span>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-[10px]">
+                            {(Object.keys(prof.inventory) as ResourceItemKey[]).map((key) => (
+                              <div key={key} className="flex justify-between rounded bg-slate-950/70 px-2 py-0.5">
+                                <span className="text-slate-400 truncate">{RESOURCE_LABELS[key]}</span>
+                                <span className="font-mono-data text-slate-200 tabular-nums">
+                                  {(prof.inventory[key] ?? 0).toFixed(1)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px] text-slate-300 pt-1 border-t border-slate-800/70">
+                            <div>
+                              <span className="text-slate-400">Tools ({prof.toolsOwned.length}):</span>{' '}
+                              {prof.toolsOwned.length > 0 ? prof.toolsOwned.join(', ') : 'None'} ·{' '}
+                              <span className="text-slate-400">Properties:</span> {prof.propertyIds.length} ·{' '}
+                              <span className="text-slate-400">Businesses:</span> {prof.businessIds.length}
+                            </div>
+                            <div>
+                              <span className="text-slate-400">Household Pool:</span>{' '}
+                              {hh
+                                ? `${hh.name} (${hh.sharedCurrency.toFixed(1)} shared · ${hh.memberIds.length} members)`
+                                : 'Independent'}
+                            </div>
+                          </div>
+
+                          {prof.recentTransactions.length > 0 && (
+                            <div className="pt-1 border-t border-slate-800/70 space-y-0.5 text-[10px] font-mono-data text-slate-400">
+                              <div className="font-sans font-semibold text-slate-300">Recent Personal Ledger</div>
+                              {prof.recentTransactions.slice(0, 3).map((tx) => (
+                                <div key={tx.id} className="truncate">
+                                  Y{tx.simYear} D{tx.simDay} [{tx.kind}] {tx.note}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Relationships, Knowledge & Field Notes */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800 text-xs">
@@ -2454,6 +2578,99 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
                 </div>
               </div>
 
+              {/* Operation 12: Households, Autonomous Businesses & Audited Double-Entry Ledger */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="rounded-xl bg-[#0d1a2f] border border-slate-800 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-sm font-semibold text-white">
+                      Distinct Households ({state.households?.length ?? 0})
+                    </h3>
+                    <span className="text-[10px] font-mono-data text-slate-400">
+                      Separate from private wealth
+                    </span>
+                  </div>
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto mv-scroll">
+                    {(state.households ?? []).map((hh) => (
+                      <div
+                        key={hh.id}
+                        className="rounded-lg bg-[#091324] border border-slate-800 px-3 py-2 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-white">{hh.name}</span>
+                          <span className="font-mono-data text-emerald-300 tabular-nums">
+                            {hh.sharedCurrency.toFixed(1)} shared
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">
+                          {hh.memberIds.length} members · {hh.sharedPropertyIds.length} properties · Food{' '}
+                          {(hh.sharedInventory.food ?? 0).toFixed(1)} · Timber {(hh.sharedInventory.timber ?? 0).toFixed(1)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-[#0d1a2f] border border-slate-800 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-sm font-semibold text-white">
+                      Autonomous Homie Businesses ({state.businesses?.length ?? 0})
+                    </h3>
+                    <span className="text-[10px] font-mono-data text-amber-300">
+                      Private ownership &amp; payroll
+                    </span>
+                  </div>
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto mv-scroll">
+                    {(state.businesses ?? []).map((biz) => (
+                      <div
+                        key={biz.id}
+                        className="rounded-lg bg-[#091324] border border-slate-800 px-3 py-2 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-white truncate">{biz.name}</span>
+                          <span className="font-mono-data text-sky-300 tabular-nums shrink-0">
+                            Cap {biz.operatingCapital.toFixed(1)}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-0.5 font-mono-data tabular-nums">
+                          Owner: {biz.ownerName} ({biz.kind.replace(/_/g, ' ')}) · Rev {biz.lifetimeRevenue.toFixed(1)} · Exp {biz.lifetimeExpenses.toFixed(1)} · Tax {biz.lifetimeTaxesPaid.toFixed(1)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {state.auditedLedger && state.auditedLedger.length > 0 && (
+                <div className="rounded-xl bg-[#0d1a2f] border border-slate-800 p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-display text-sm font-semibold text-white">
+                      Audited Double-Entry Economic Ledger ({state.auditedLedger.length})
+                    </h3>
+                    <span className="text-[10px] font-mono-data text-emerald-300">
+                      Balanced transfers · Zero duplication
+                    </span>
+                  </div>
+                  <div className="space-y-1 max-h-48 overflow-y-auto mv-scroll text-[10px] font-mono-data tabular-nums">
+                    {state.auditedLedger.slice(0, 16).map((tx) => (
+                      <div
+                        key={tx.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#091324] border border-slate-800 px-2.5 py-1"
+                      >
+                        <span className="text-slate-200 truncate">
+                          Y{tx.simYear} D{tx.simDay} [{tx.kind}] {tx.fromLabel} → {tx.toLabel}
+                        </span>
+                        <span className="text-amber-300 shrink-0">
+                          {tx.currencyAmount > 0 ? `${tx.currencyAmount.toFixed(1)} cur` : ''}
+                          {tx.resourceKey && tx.resourceAmount
+                            ? ` ${tx.resourceAmount.toFixed(1)} ${tx.resourceKey.replace(/_/g, ' ')}`
+                            : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Dynamic Supply-and-Demand Commodity Table */}
               <div className="rounded-xl bg-[#0d1a2f] border border-slate-800 p-4">
                 <h3 className="font-display text-sm font-semibold text-white mb-2">
@@ -2530,6 +2747,92 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
                   </div>
                 </div>
               )}
+              {/* Physical Stockpiles, Food Spoilage & Carrier Loads Inspector (Mirrors 3D World) */}
+              {(state.physicalStockpiles?.length ?? 0) > 0 && (
+                <div
+                  data-testid="physical-stockpiles-inspector"
+                  className="rounded-xl bg-[#0b1629] border border-emerald-500/30 p-3.5 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-display text-xs font-semibold text-emerald-200 uppercase tracking-wide">
+                      Physical Stockpiles &amp; Food Preservation (Mirrored in 3D)
+                    </span>
+                    <span className="text-[10px] font-mono-data text-slate-400 tabular-nums">
+                      Spoiled Total: {(state.resourceAudit?.totalSpoiled ?? 0).toFixed(1)} · Conservation:{' '}
+                      <strong className={state.resourceAudit?.conservationOk !== false ? 'text-emerald-300' : 'text-rose-300'}>
+                        {state.resourceAudit?.conservationOk !== false ? 'VERIFIED' : 'CLAMPED'}
+                      </strong>
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {(state.clans ?? []).map((clan) => {
+                      const clanPiles = (state.physicalStockpiles ?? []).filter(
+                        (s) => s.clanId === clan.id,
+                      );
+                      return (
+                        <div
+                          key={clan.id}
+                          className="rounded-lg bg-[#0d1a2f]/90 border border-slate-800 p-2.5 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-1 text-xs">
+                            <span className="font-semibold text-white truncate">{clan.name}</span>
+                            <span className="text-[10px] font-mono-data text-sky-300 capitalize">
+                              {clan.activePreservationMethod.replace(/_/g, ' ')}
+                            </span>
+                          </div>
+                          {clanPiles.map((sp) => {
+                            const pct = Math.round(sp.visualFillRatio * 100);
+                            return (
+                              <div key={sp.id} className="space-y-0.5">
+                                <div className="flex items-center justify-between text-[10px] font-mono-data tabular-nums text-slate-300">
+                                  <span className="truncate">{sp.resourceKey.replace(/_/g, ' ')}</span>
+                                  <span>
+                                    {sp.quantity.toFixed(1)}/{sp.capacity} ({pct}%)
+                                    {sp.resourceKey === 'food' ? ` · ${Math.round(sp.freshnessPct)}% fresh` : ''}
+                                  </span>
+                                </div>
+                                <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full ${
+                                      sp.resourceKey === 'food' && sp.freshnessPct < 50
+                                        ? 'bg-amber-400'
+                                        : 'bg-emerald-400'
+                                    }`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Perceptual Homie-Wildling Encounters & 3-Layer Learning Summary */}
+              {(state.homieWildlingEncounters?.length ?? 0) > 0 && (
+                <div className="rounded-xl bg-[#0b1629] border border-sky-500/25 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-display font-semibold text-sky-200 uppercase tracking-wide">
+                      Recent Wildlife Encounters &amp; Ecological Learning
+                    </span>
+                    <span className="text-[10px] font-mono-data text-slate-400">
+                      {state.learningTelemetry?.socialTeachingSuccesses ?? 0} taught ·{' '}
+                      {state.learningTelemetry?.personalBreakthroughsTotal ?? 0} breakthroughs
+                    </span>
+                  </div>
+                  <div className="space-y-1 max-h-28 overflow-y-auto text-[11px] text-slate-300">
+                    {(state.homieWildlingEncounters ?? []).slice(0, 6).map((enc) => (
+                      <div key={enc.id} className="rounded bg-slate-950/60 border border-slate-800 px-2 py-1">
+                        <span className="font-mono-data text-[10px] text-sky-300">Day {enc.day} · </span>
+                        {enc.outcome}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -2583,9 +2886,30 @@ export const LivingWorldDrawer: React.FC<LivingWorldDrawerProps> = ({
             </div>
           )}
 
-          {activeTab === 'genealogy' && (
-            <GenealogyPanel
+          {activeTab === 'kingdom' && (
+            <KingdomPanel
               state={state}
+              selectedRegionCoords={selectedRegionCoords}
+              onSelectHomie={(hid) => {
+                setSelectedHomieId(hid);
+                setActiveTab('homies');
+              }}
+              onFocusCoordinates={onFocusCoordinates}
+              onSetGlobalTaxRate={(rate) => onSetGlobalTaxRate?.(rate)}
+              onSetCategoryTaxOverride={(cat, rate) => onSetCategoryTaxOverride?.(cat, rate)}
+              onToggleRoyalLaw={(lawId) => onToggleRoyalLaw?.(lawId)}
+              onSpendRoyalTreasury={(purpose, amount, projectId) =>
+                onSpendRoyalTreasury?.(purpose, amount, projectId)
+              }
+              onToggleSovereignControl={(mode) => onToggleSovereignControl?.(mode)}
+              onIssueSovereignOrder={(kind, opts) => onIssueSovereignOrder?.(kind, opts)}
+            />
+          )}
+
+          {activeTab === 'genealogy' && (
+            <FamilyTreePanel
+              state={state}
+              initialSelectedPersonId={selectedHomieId}
               onFocusCoordinates={onFocusCoordinates}
               onSelectHomie={(hid) => {
                 setSelectedHomieId(hid);

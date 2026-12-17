@@ -1,0 +1,601 @@
+MICROVERSE — LIVING WORLD EVOLUTION
+MASTER IMPLEMENTATION PROMPT: STABILITY, ROYAL CLANS, PHYSICAL SIMULATION,
+AUTONOMOUS INTELLIGENCE, ECOLOGY, AND EMERGENT CIVILIZATION
+
+PRIMARY MISSION
+
+Continue development of the existing MICROVERSE project. This is one coordinated master implementation covering the next major development phase. Inspect the latest repository and actual implementation first, identify what already works, repair defects, and then extend existing systems. Do not rebuild the game, discard working systems, or replace architecture without demonstrating why it is necessary.
+
+The objective is a persistent, physically believable living world populated by autonomous Homies and Wildlings. Individuals have bodies, needs, goals, memories, relationships, families, possessions, and the ability to learn. Their decisions produce visible physical actions and lasting changes. Families form clans; clans develop communities and civilizations; ecosystems respond to inhabitants.
+
+This must be a functioning simulation, not menus, counters, scripted scenes, or decorative animations.
+
+============================================================
+A. EXISTING PROJECT PRESERVATION
+============================================================
+
+1. Inspect the latest GitHub main branch and repository state before editing.
+2. Preserve working Operations 1–10 and existing planetary generation, Earth-like planet systems, terrain, hydrology, climate, geology, biodiversity, genetics, genealogy, Homie AI, Wildlings, construction, transport arrival, rendering, UI, and saves.
+3. Preserve existing worlds and save compatibility. Never reset, replace, or silently transform an existing world to make a feature easier.
+4. Preserve legacy six-founder worlds as they are. New-game population rules must not rewrite old saves.
+5. Reuse existing systems where possible. Avoid duplicate clocks, inventories, genealogy systems, AI schedulers, or world-state stores.
+6. Map current implementation, dependencies, data flow, and tests before modifying a system.
+7. Implement in safe, testable increments within this one coordinated effort. Stability and data integrity come first.
+8. Do not claim completion based on a successful build alone. Demonstrate real gameplay and state changes.
+
+============================================================
+B. LOCKED DESIGN DECISIONS
+============================================================
+
+WORLD EXPLORATION: BOTH
+- Seamless planetary exploration from orbit to the surface.
+- Zoom from global planet view into regions, settlements, wildlife, and individual Homies.
+- Select, inspect, follow, and observe individual beings.
+- Support detailed local simulation and efficient planet-wide simulation.
+- Nearby areas receive high physical and visual detail; distant areas continue evolving efficiently.
+- Camera movement and region transitions must not reset, pause unintentionally, or duplicate simulation.
+
+ROYALTY: BOTH
+- The player can directly control Cam when desired.
+- The player can switch Cam back to autonomous behavior.
+- Cam remains a real Homie with needs, personality, memories, relationships, skills, health, aging, mortality, and independent goals.
+- The player also has royal governance powers: taxes, laws, policies, treasury, public projects, diplomacy, and other implemented royal decisions.
+- Direct control must not make Cam immortal, omniscient, exempt from needs, or exempt from biological rules.
+
+SELF-LEARNING: BOTH
+- Each individual learns from personal experience, practice, observation, and experimentation.
+- Individuals teach and learn from one another.
+- Families pass knowledge between generations.
+- Clans and communities retain shared cultural knowledge.
+- Knowledge spreads through migration, trade, teaching, observation, and contact.
+- Communities may independently discover different techniques.
+- Cultural knowledge and learned skills remain distinct from genetic inheritance.
+
+============================================================
+C. PHASE 1 — BUG HUNTING, DIAGNOSTICS AND STABILITY
+============================================================
+
+Perform a systematic audit of the existing game. Reproduce, document, and fix actual bugs rather than assuming they exist.
+
+AUDIT:
+- Homies disappearing, duplicating, freezing, or becoming detached from clans.
+- Incorrect parents, spouses, siblings, children, ages, or genealogy links.
+- Incorrect founder counts or spawn locations.
+- Clans or family branches losing identity.
+- Population totals disagreeing with living entities.
+- Resources appearing, disappearing, duplicating, or becoming negative.
+- Inventories disagreeing with storage buildings or visible objects.
+- Homies and Wildlings getting stuck, clipping through obstacles, or navigating impossible terrain.
+- AI loops, repetitive behavior, invalid goals, or agents doing nothing indefinitely.
+- Construction failing to consume resources, complete, or provide intended benefits.
+- Time progression inconsistencies at different speeds and after reload.
+- Autosave failures, stale saves, migration errors, data loss, and duplicate offline events.
+- Camera, zoom, selection, region transitions, and scene synchronization errors.
+- UI panels opening incorrectly, controls being obscured, or mobile navigation unexpectedly exiting gameplay.
+- Memory leaks, excessive allocations, long main-thread tasks, WebGL context loss, and mobile reloads.
+- Console errors, rejected promises, failed asset loads, and unhandled exceptions.
+
+DEVELOPER DIAGNOSTICS
+Create or improve a developer-only diagnostics panel showing:
+- Total entities, living Homies, deceased Homies, Wildlings, and species counts.
+- Clan and household counts.
+- Simulation date, tick, speed, and scheduler backlog.
+- AI decisions, pending goals, failed actions, and stuck-agent detection.
+- Resource creation, consumption, transfer, loss, and inventory balances.
+- Construction jobs, workers, material reservations, and progress.
+- Save status, last successful save, migration version, and recovery status.
+- Frame rate, frame time, memory indicators where available, and WebGL context status.
+- Recent errors and significant simulation events.
+
+Use structured logs with entity IDs, event types, timestamps, and useful context. Diagnostics must not create significant performance overhead.
+
+Add reproducible regression tests for defects found. Report issues reproduced, fixes made, and unresolved issues. Do not invent bug findings.
+
+============================================================
+D. PHASE 2 — CAM, THE QUEEN, SIX FOUNDING CLANS AND SPAWN LOCATIONS
+============================================================
+
+Correct and complete the New Game experience.
+
+PLAYER CHARACTER
+- The intended player character name is Cam.
+- The player chooses Male or Female during character creation.
+- For the requested new-game setup, allow entering and confirming the name “Cam” as a male character.
+- Do not hardcode Cam as the only possible name or prevent custom names.
+- Male player: generated adult Female spouse; player title King.
+- Female player: generated adult Male spouse; player title Queen.
+- Spouse is the royal consort.
+- Allow review and reroll of the generated spouse before final confirmation.
+- Persist name, sex, spouse, titles, and royal-household relationships.
+- Character creation must actually appear in the New Game flow; it must not be skipped or bypassed by automatic world creation.
+
+AUTONOMOUS ROYAL HOUSEHOLD
+Cam, spouse, and descendants are real living simulation entities with royal status, not decorative player avatars.
+- They have needs, health, aging, mortality, skills, wealth, possessions, personality, memories, relationships, and independent behavior.
+- They can work, explore, socialize, learn, teach, trade where appropriate, reproduce, and participate in community life.
+- The player can directly control Cam or release him to autonomous AI at any time.
+- When direct control ends, Cam resumes autonomous decision-making using existing needs, memories, goals, and context.
+- Royal status grants governance powers, not immunity from biological or physical rules.
+
+SIX FOUNDING COUPLES / SIX CLANS
+The intended fresh-world population is twelve individuals:
+- Cam and generated spouse: one Royal Clan.
+- Five original founding couples: five separate founding clans.
+- Total: six couples, twelve founding individuals.
+
+Preserve the original five founder couples, their genetics, identities, and intended placement across five suitable habitable regions. The royal couple is additional and establishes its own clan. If current code differs, inspect and reconcile it. Do not silently discard or duplicate founders.
+
+Every couple starts as the founding members of its own clan. Each clan has:
+- Permanent clan identity and founding record.
+- Founding couple and descendant relationships.
+- Population and family branches.
+- Starting location and territory/home region.
+- Individual and household property/resource ownership.
+- Developing shelter, camp, or settlement appropriate to resources.
+- Social identity, traditions, relationships, and history.
+- Population that can grow, shrink, migrate, split, merge culturally, or become extinct through actual life events.
+
+SPAWN VISUALIZATION
+- At New Game setup and initial arrival, show the planet and all six clan spawn locations.
+- Distinguish the Royal Clan from the five original clans.
+- Show each couple's names, clan name, and region.
+- Let the player inspect landing locations and geographic distribution.
+- Show transport arrival for original founders where required by existing design.
+- Show royal household starting location and arrival consistently with world-start design.
+- Ensure spawn points are valid, habitable, reachable, and not unintentionally overlapping.
+- Spawn points must correspond to actual entity positions and simulation records, not just map markers.
+- After world creation, allow the player to find and follow each clan.
+
+Do not reset the existing ten-founder/five-couple foundation without reconciling it with this explicit six-couple, twelve-person new-game design. Existing saved worlds remain untouched.
+
+============================================================
+E. PHASE 3 — FAMILY TREE AND HUMANITY HISTORY
+============================================================
+
+Create a functional Family Tree tab visualizing population and humanity across generations.
+
+INDIVIDUAL VIEW
+Show name, portrait/appearance, sex, exact age, birth date, life stage, living/deceased status, parents, siblings, spouse/partners, children, descendants, clan membership, genetic/inherited traits, relevant learned skills/cultural knowledge, major life events, death, and inheritance history where appropriate.
+
+CLAN VIEW
+Show founding couple/date, descendants and branches, partnerships linking clans, current and historical population, births, deaths, migration, clan splits, territory/settlement history, cultural identity, and discoveries.
+
+HUMANITY VIEW
+Show all six founding clans and bloodlines, relationships between clans, population growth/decline, genetic diversity, lineage distribution, migrations, discoveries, conflicts, alliances, and extinct lineages with records preserved.
+
+INTERACTION
+- Select an individual and inspect relationships.
+- Select a clan and expand its family branches.
+- Navigate ancestors and descendants.
+- Search by name and filter by clan, generation, living/deceased status, and time.
+- Follow Cam's descendants across generations.
+- Show how bloodlines connect through partnerships and children.
+- Provide a timeline or historical playback where feasible.
+
+DATA INTEGRITY
+- Genealogy uses actual parentage and partnership records, never proximity or clan membership.
+- Prevent duplicate parents, children, or partnerships.
+- Preserve deceased individuals permanently.
+- Handle adoption, guardianship, hybrid ancestry, and non-biological relationships as distinct types where supported.
+- Never imply biological parentage when unknown.
+- Use the authoritative genealogy data already present in the game.
+
+============================================================
+F. PHASE 4 — PHYSICAL WORLD AND EMBODIED BEINGS
+============================================================
+
+The physical world is the actual substrate of gameplay. Homies and Wildlings must exist as embodied entities interacting with terrain, objects, resources, structures, and each other.
+
+Every Homie and Wildling should have:
+- Persistent entity identity.
+- Species/body type and appropriate anatomy.
+- World position, orientation, movement capability, and scale.
+- Collision/interaction boundaries.
+- Navigation appropriate to body and environment.
+- Perception of nearby beings, objects, resources, hazards, and terrain.
+- Needs, health, stamina/energy, and relevant physical state.
+- Actions that change simulation state.
+- Animation synchronized with actual actions.
+
+Animations are not proof of actions. If an entity visually gathers wood, the simulation must transfer wood from the world resource to its inventory. If it drops an item, the item must appear at the correct world location and leave its inventory.
+
+MOVEMENT AND NAVIGATION
+- Improve pathfinding around terrain, water, vegetation, buildings, obstacles, and beings.
+- Respect slopes, cliffs, water depth, bridges, tunnels, and species-specific movement.
+- Detect stuck agents and recover without teleporting through obstacles.
+- Use local avoidance and collision handling to reduce crowding and clipping.
+- Carrying loads may affect movement where appropriate.
+- Navigate between homes, work sites, storage, food, water, social locations, and destinations.
+- Keep navigation consistent between detailed local and distant-region simulation.
+
+SENSES AND PERCEPTION
+Implement performance-aware perception:
+- Visual/proximity awareness.
+- Hearing or sound-event awareness where useful.
+- Smell/scent tracking for species where appropriate.
+- Detection of food, water, danger, shelter, resources, other beings, and social signals.
+- Memory of known places, hazards, and useful resources.
+- Limited knowledge: beings must not know the whole planet or hidden inventories without discovery.
+
+Actions should be based on what a being can perceive, remember, infer, or learn.
+
+============================================================
+G. PHASE 5 — PHYSICAL RESOURCES, INVENTORIES AND VISIBLE STOCKPILES
+============================================================
+
+High-priority requirement: logical inventories and visible physical world must represent the same resources. If a clan owns or stores resources, the player must be able to see where and how they are stored.
+
+RESOURCE REPRESENTATIONS
+- Wood: logs, branches, stacked lumber, firewood piles.
+- Stone: loose rock piles, organized masonry, cut stone.
+- Food: baskets, sacks, bins, granaries, shelves, drying racks.
+- Grain: sacks, storage bins, threshing/drying areas.
+- Meat: carcasses, prepared portions, drying racks, smokehouses, cold storage where available.
+- Water: wells, barrels, jars, cisterns, reservoirs.
+- Tools: carried equipment, racks, workshops.
+- Minerals/ore: mining piles, baskets, crates, storage areas.
+- Crafted goods: visible items on shelves, racks, workbenches, or in containers.
+
+PHYSICAL RESOURCE ACTIONS
+- Homies gather from actual world sources.
+- They pick up, carry, transport, drop, sort, store, retrieve, consume, trade, and use items.
+- Wildlings gather, carry, consume, cache, or otherwise interact according to species behavior.
+- Storage has capacity and access rules.
+- Resource movement updates source, carrier, destination, and visible objects consistently.
+- Consumption, spoilage, destruction, or loss records the correct state transition.
+- Prevent duplication, negative quantities, and resources existing simultaneously in multiple places.
+
+STORAGE VISUALS
+- Show visible woodpiles, stone piles, food stores, granaries, warehouses, workshops, water storage, and relevant stockpiles.
+- Use storage appropriate to community development and technology.
+- Visual contents reflect actual stored quantities and capacity.
+- Nearly empty stores look nearly empty; full stores look full.
+- Use instanced meshes, grouped props, LOD, and aggregated representations for performance.
+- Detailed views show individual items or convincing grouped objects; distant views use simplified piles or indicators.
+- Inventory panels report the same quantities represented in the world.
+
+FOOD QUALITY AND SPOILAGE
+- Food spoils according to type, temperature, weather, storage, and preservation.
+- Homies use or prioritize food sensibly.
+- Communities can discover drying, smoking, salting, sealed storage, cold storage, or other preservation when available.
+- Spoilage reduces actual edible quantities and is reflected visually and in records.
+- Food shortages affect health, behavior, migration, and population over time.
+
+============================================================
+H. PHASE 6 — AUTONOMOUS HOMIE AND WILDLING INTERACTIONS
+============================================================
+
+Interactions emerge from needs, perception, memory, species behavior, relationships, and environment—not just random proximity animations.
+
+HOMIES
+Homies autonomously seek food, water, shelter, rest, safety, and social contact; gather, carry, craft, build, farm, hunt, fish, trade, and maintain possessions; choose tasks based on needs, skills, goals, resources, and community priorities; form friendships, partnerships, families, rivalries, and alliances; communicate, teach, learn, cooperate, negotiate, resolve disputes, care for dependents, respond to threats, and remember meaningful experiences.
+
+WILDLINGS
+Wildlings have species-specific diet, habitat preferences, movement and environmental tolerances, social structure, reproduction and life cycle, predator/prey or defensive behavior, territoriality, migration, seasonal behavior, senses, and appropriate intelligence.
+
+HOMIE–WILDLING INTERACTIONS
+Support plausible emergent observation, curiosity, avoidance, fear, warning, defense, predation, hunting, competition for food/water/territory, mutual tolerance, habituation, biologically plausible domestication/taming, cooperation/symbiosis where supported, field study, and discovery of species traits.
+
+Examples to support through simulation:
+- A Homie notices a Wildling at a water source.
+- A curious creature approaches a settlement.
+- A predator hunts local prey.
+- Homies learn which species are dangerous and warn their clan.
+- A clan protects a useful animal or avoids a dangerous nesting area.
+- A species changes migration after habitat disturbance.
+
+Do not force all species to be friendly, hostile, intelligent, or compatible. Preserve species-specific biology.
+
+============================================================
+I. PHASE 7 — SELF-LEARNING, MEMORY AND CULTURAL EVOLUTION
+============================================================
+
+Create three distinct knowledge layers.
+
+1. PERSONAL KNOWLEDGE
+Each individual learns by observation, practice, instruction, experimentation, and outcomes; improves skills through repeated use; remembers events, places, people, dangers, and discoveries; retains knowledge; and has aptitudes/learning rates influenced by genetics, personality, age, experience, and environment.
+
+2. SOCIAL LEARNING
+Individuals demonstrate techniques, teach family/apprentices/friends/community members, learn by watching, exchange information through communication and cooperation, and spread knowledge through travel, trade, migration, and inter-clan contact. Misunderstanding and failed transmission are possible.
+
+3. CULTURAL KNOWLEDGE
+Clans and communities preserve shared techniques, traditions, beliefs, and practices; pass knowledge to children and new members; develop local variations; adopt or reject outside discoveries; improve methods; and may lose knowledge if no one preserves or practices it.
+
+DISCOVERY LOOP
+1. An individual encounters a problem or opportunity.
+2. They notice and investigate it.
+3. They experiment using available resources and knowledge.
+4. Outcomes update memory and skill.
+5. Successful techniques are practiced and refined.
+6. The individual may teach others.
+7. Others may learn, modify, or reject it.
+8. A community may adopt the method.
+9. The method becomes cultural knowledge and can pass to later generations.
+
+Learning domains include toolmaking, hunting/gathering, farming, animal handling, construction, engineering, medicine, food preservation, navigation, mapping, mining, metallurgy, transportation, social organization, governance, defense, conflict, ecology, and environmental management.
+
+Avoid instant technology unlocks. Technologies require prerequisites, materials, practice, and physical implementation.
+
+Do not make every Homie depend on a live external language-model/API call for every decision. That is too slow, expensive, and unreliable at scale. Use efficient in-game intelligence: needs, goals, utility-based decisions, perception, memory, learning, planning, social behavior, and event-driven reasoning. Use deeper reasoning selectively. The world must function if external services are unavailable.
+
+============================================================
+J. PHASE 8 — LIVING ECOLOGY AND ENVIRONMENTAL FEEDBACK
+============================================================
+
+The planet is an interconnected ecosystem. Implement or strengthen food webs, predator/prey relationships, plant growth and regeneration, seasons and climate effects, water availability, habitat suitability/carrying capacity, competition, disease/ecological stress where appropriate, migration, reproduction, mortality, habitat disturbance, degradation, and recovery.
+
+The environment responds to inhabitants:
+- Overhunting can reduce prey populations.
+- Predators may decline when prey becomes scarce.
+- Overharvesting vegetation can degrade habitats.
+- Farming and settlement expansion change local ecosystems.
+- Conservation/restoration can improve habitats.
+- Drought, cold, flooding, disease, and other events alter migration and survival.
+
+Wildling abundance emerges from habitat, resources, reproduction, predation, and survival. Do not maintain populations using arbitrary fixed counts that ignore ecology. Preserve and extend existing biodiversity systems.
+
+============================================================
+K. PHASE 9 — EMERGENT CLANS, SETTLEMENTS AND CIVILIZATION
+============================================================
+
+Each founding couple starts a distinct clan. Clans develop through actual individuals, relationships, resources, territory, and shared history.
+
+CLAN DYNAMICS
+- Births and descendants expand clans.
+- Deaths and migration can shrink them.
+- Members form partnerships with other clans.
+- Families establish new branches or settlements.
+- Clans split, merge culturally, ally, trade, compete, or conflict.
+- Clan identity and genealogy remain traceable.
+- A clan can become wealthy, impoverished, influential, displaced, or extinct.
+- Do not force all clans to grow or survive.
+
+SETTLEMENT DEVELOPMENT
+Temporary camps become durable shelters; shelters become homes and neighborhoods; paths become trails and roads; storage areas become granaries and warehouses; work areas become workshops; farms, animal areas, water infrastructure, and public spaces develop; bridges, boats, carts, and transport emerge when knowledge and resources allow; architecture adapts to climate, terrain, materials, culture, and technology.
+
+All structures require actual materials, labor, time, tools, and construction stages. Show workers transporting materials and building when visible. Buildings occupy physical space, affect navigation, provide real functions, require maintenance, and deteriorate where appropriate.
+
+ECONOMY AND OWNERSHIP
+Distinguish individual, household, clan, community, business, and royal ownership. Track resources, food, tools, currency, property, debts, income, expenses, and inheritance. Support production, consumption, trade, barter, wages, scarcity, supply/demand. Visible stockpiles and inventories must agree. Trade moves actual quantities between owners.
+
+CULTURE AND GOVERNANCE
+Clans and communities develop customs, traditions, leadership, laws, roles, and governance. Alliances, diplomacy, disputes, and conflict emerge from needs, relationships, resources, territory, and history. Communities may adopt different economic and social systems. Royal authority coexists with local clan and community structures. Unfair policies can create dissatisfaction, migration, rebellion, and regime change through actual simulation state.
+
+============================================================
+L. ROYAL GOVERNANCE AND TAX AUTHORITY
+============================================================
+
+Cam and the royal spouse form the Royal Clan. The player may directly control Cam or let him act autonomously while retaining royal governance powers.
+
+- King/Queen title follows selected character sex.
+- Spouse is royal consort.
+- Royal household is a real family and clan.
+- Royal authority is separate from personal inventory and household wealth.
+- Maintain a distinct royal treasury for currency and resources.
+- Allow tax policies and category rates from 1% to 100%.
+- Tax only legitimate taxable production, income, or transactions.
+- Record every collection and transfer.
+- Never tax the same resource multiple times as it changes hands.
+- Never silently confiscate existing stockpiles.
+- Treasury spending consumes real resources and funds actual public works/services.
+- Taxation has realistic economic and social consequences.
+- Royal family ages, reproduces, can die, and requires legitimate succession.
+- No immortal player, guaranteed heirs, or unrelated automatic successors.
+
+============================================================
+M. TIME, SPEED, AUTOSAVE AND OFFLINE CONTINUITY
+============================================================
+
+Preserve and integrate the existing universal simulation clock and speed controls:
+PAUSE, 1×, 2×, 5×, 10×, 25×, 50×, 100×.
+
+- One authoritative clock drives biological, ecological, economic, physical, and social systems.
+- Define real-time to simulation-time conversion explicitly.
+- Use deterministic event scheduling and efficient batching at high speeds.
+- Autosave approximately every 15 seconds by default and after important actions.
+- Save safely when backgrounded or leaving gameplay.
+- Persist simulation time, real UTC save timestamp, speed policy, event checkpoints, and recovery state.
+- Offline progression calculates elapsed time from last successful save.
+- Process missed time in bounded, deterministic, interruption-safe chunks.
+- Prevent duplicate births, deaths, production, transactions, taxes, and construction completion.
+- Paused worlds do not advance offline unless the player explicitly chooses a different policy.
+- Show offline progress and summary on return.
+- Do not rely on browser timers as the sole elapsed-time source.
+- Mobile backgrounding, browser closure, and device restart must not corrupt the world.
+
+============================================================
+N. PERFORMANCE AND VISUAL DETAIL SCALING
+============================================================
+
+Mobile landscape remains a primary target. Preserve graphics settings and visual identity.
+
+NEAR CAMERA
+Full physical movement, animation, interactions, carrying, object manipulation, detailed local AI, accurate resource handling and storage. Allow the player to follow an individual.
+
+NEARBY REGION
+Simplified movement, needs, jobs, interactions, and visible activity. Maintain continuity when entering detailed simulation.
+
+DISTANT REGION
+Event-driven decisions and aggregated activity. Preserve individual identities, family events, resource balances, and important interactions. Do not reduce individuals to anonymous population counters where personal histories matter.
+
+PLANET-WIDE
+Continue births, deaths, aging, migration, ecology, production/consumption, economy, and civilization efficiently. When a region becomes visible, reconstruct detail from authoritative state without inventing activity or changing outcomes.
+
+Use instancing, LOD, spatial partitioning, pooled objects, batched rendering, and efficient scheduling. Avoid one expensive object or AI update per tiny item when grouped representations suffice.
+
+Remain responsive at 100× and with growing populations. Monitor memory, frame time, entity counts, and scheduler backlog. Do not hide failures by silently dropping simulation events.
+
+============================================================
+O. USER EXPERIENCE AND VISUAL PRESENTATION
+============================================================
+
+Preserve mobile-landscape usability and existing UI patterns.
+
+Provide:
+- Seamless globe-to-surface exploration.
+- Region selection and local simulation.
+- Individual follow and inspect mode.
+- Cam direct-control/autonomous toggle.
+- Royal governance and treasury views.
+- New Game character creation with name and sex.
+- Generated spouse review and confirmation.
+- Six-clan spawn map and founding-couple details.
+- Family Tree tab with individual, clan, and humanity views.
+- Physical inventory and visible stockpile inspection.
+- Homie and Wildling profiles.
+- AI memory/knowledge inspection where useful.
+- Settlement, construction, ecology, and history views.
+- Developer diagnostics panel.
+
+The player can zoom from planet to settlement, watch Homies gather and carry resources, see supplies accumulate in realistic storage, observe families and children, follow a Wildling or Homie, inspect why an individual chose an action, see clans grow/shrink/migrate/change, and return to the planet view to understand civilization development.
+
+Avoid overcrowded HUDs, tiny controls, nonfunctional buttons, and placeholder panels.
+
+============================================================
+P. SAVE ARCHITECTURE AND DATA MIGRATION
+============================================================
+
+Inspect the current save schema and use the next appropriate version. Do not assume a version number without checking.
+
+- Preserve all existing save versions and valid worlds.
+- Migrations are deterministic and idempotent.
+- Legacy worlds retain original founder populations and history.
+- New-game initialization uses six couples only for new worlds.
+- Preserve entity IDs, genealogy, genetics, resources, construction, world seed, and simulation clock.
+- Add versioned fields for clans, royal household, physical resource objects, ownership, memory, learning, and history as needed.
+- Never initialize a missing field by overwriting valid existing data.
+- Back up before migration.
+- If migration fails, retain original save and report the error.
+- Test repeated load/save/reload and interrupted saves.
+- Reconstruct physical visuals from authoritative inventory/world state after loading without duplicating resources.
+
+============================================================
+Q. REQUIRED TESTING AND ACCEPTANCE
+============================================================
+
+Add/update tests for:
+
+STABILITY
+- Existing Operations 1–10 regression coverage.
+- Save/load, interrupted saves, migration, and recovery.
+- Entity identity and no duplicate/missing entities.
+- No console errors or unhandled exceptions in core flows.
+
+PLAYER AND CLANS
+- Male/female character creation.
+- Entering and persisting the name Cam.
+- Correct spouse generation and review/reroll.
+- Correct King/Queen and consort titles.
+- Twelve starting individuals across six couples.
+- Five original founder couples preserved.
+- Royal couple additional, not a replacement.
+- Six distinct clan identities and valid spawn locations.
+- Correct transport/arrival records.
+- Legacy worlds unchanged.
+
+GENEALOGY
+- Parentage, partnerships, siblings, descendants, clan membership.
+- Birth, death, migration, inheritance records.
+- Cross-clan relationships.
+- Deceased individuals remain archived.
+- Family Tree agrees with authoritative genealogy.
+
+PHYSICAL WORLD
+- Navigation and collision around terrain, structures, and entities.
+- Stuck-agent recovery.
+- Gather, pickup, carry, drop, store, retrieve, consume, and trade.
+- Resource reconciliation across source, carrier, destination, and world.
+- Visible stockpiles agree with inventory quantities.
+- Storage capacity and food spoilage.
+- Construction consumes materials and labor.
+
+AUTONOMOUS AI
+- Needs generate appropriate goals.
+- Agents complete tasks and recover from failure.
+- Memory persists.
+- Learning improves performance or changes behavior.
+- Teaching transfers knowledge.
+- Cultural knowledge spreads and persists.
+- Agents do not all make identical decisions.
+
+WILDLIFE AND ECOLOGY
+- Species-specific movement, needs, diet, and behavior.
+- Predator/prey interactions.
+- Reproduction, mortality, migration, habitat response.
+- Homie–Wildling encounters and plausible outcomes.
+- Ecological changes affect populations.
+
+CIVILIZATION
+- Clans grow/shrink from actual births, deaths, and migration.
+- Settlements consume resources and develop physically.
+- Trade moves actual resources.
+- Ownership and wealth remain balanced.
+- Royal taxes and spending are auditable.
+- Cultural knowledge and discoveries persist across generations.
+
+TIME AND PERFORMANCE
+- Pause, 1×, 2×, 5×, 10×, 25×, 50×, 100×.
+- Correct simulation time conversion.
+- Offline catch-up, interruption, and resume.
+- No duplicate events after reload.
+- Performance/memory tests with increasing populations.
+- Camera transitions do not reset simulation.
+- Mobile landscape and WebGL recovery.
+
+MANUAL PLAYTEST
+1. Enter the name Cam and choose Male.
+2. Generate and confirm an adult wife who becomes Queen.
+3. See the Royal Clan and five original founding clans.
+4. See all six couple spawn locations on the planet.
+5. Enter a local area and observe actual Homie movement and activity.
+6. Watch a Homie gather a resource, carry it, and store it.
+7. Confirm visible stockpile and inventory quantities match.
+8. Observe a Homie and Wildling interact through actual AI decisions.
+9. Open the Family Tree and trace a founder's descendants.
+10. Switch Cam between direct control and autonomous behavior.
+11. Observe learning, teaching, and knowledge persistence.
+12. Run at multiple speeds, save, leave, and resume.
+13. Confirm no regressions in existing worlds.
+
+============================================================
+R. IMPLEMENTATION AND DELIVERY RULES
+============================================================
+
+1. Inspect latest repository state and current main branch.
+2. Produce a concise baseline audit: current architecture, what already exists, actual bugs reproduced, and gaps against this specification.
+3. Do not stop after the audit: proceed with coordinated implementation, prioritizing data integrity and stability.
+4. Implement connected systems, not disconnected mockups.
+5. Preserve working systems and all existing saves.
+6. Make each subsystem testable and integrate through shared authoritative state.
+7. Add tests as features are implemented.
+8. Run type checks, automated tests, production build, and manual gameplay checks.
+9. Fix regressions before completion.
+10. Provide a detailed report: actual bugs found/reproduced; fixes; existing systems reused; new features; files changed; save/schema changes; test/build results; mobile performance observations; known limitations and remaining work.
+11. Work on a dedicated feature branch and push it to GitHub.
+12. Open a pull request against main.
+13. Do not merge into main without explicit approval.
+14. Never claim a feature is implemented, tested, pushed, or merged unless it actually succeeded.
+
+============================================================
+FINAL ACCEPTANCE STANDARD
+============================================================
+
+MICROVERSE must demonstrate a connected living world:
+- The player creates Cam, generates his Queen, and establishes the Royal Clan.
+- Five original founding couples remain and establish five additional clans.
+- All six couples have real spawn locations, identities, and autonomous lives.
+- The Family Tree accurately follows humanity across generations.
+- Homies and Wildlings are embodied beings whose actions change the physical world.
+- Resources are physically gathered, carried, stored, consumed, and traded.
+- Visible stockpiles match actual inventories.
+- Individuals learn from experience, teach others, and contribute to cultural evolution.
+- Ecosystems react to population and environmental changes.
+- Clans grow, shrink, migrate, split, ally, compete, and develop settlements.
+- Cam can be directly controlled or live autonomously while the player governs.
+- The world persists, saves, resumes, and continues evolving reliably.
+- The planet can be explored seamlessly from orbit to detailed local life.
+
+ULTIMATE EXPERIENCE
+The player can zoom into a settlement and watch a Homie carry food into a granary, see children learning from parents, observe Wildlings interacting with the ecosystem, follow Cam as he moves between royal responsibilities and family life, then zoom back out and discover that multiple clans and civilizations have developed their own histories.
+
+Build the simulation so what the player sees is the truthful physical expression of what the world is actually doing.
